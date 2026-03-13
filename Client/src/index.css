@@ -1,0 +1,188 @@
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;700&family=Outfit:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================
+   DESIGN TOKENS - CSS Variables
+   ============================================ */
+:root {
+  /* Backgrounds */
+  --bg: #050d1a;
+  --panel: #0c1628;
+  --surface: #0f172a;
+
+  /* Borders */
+  --border: #1e293b;
+  --subtle: #334155;
+
+  /* Brand */
+  --blue: #2563eb;
+  --blue-dim: #1e3a5f;
+
+  /* Text */
+  --text: #e2e8f0;
+  --text-muted: #64748b;
+  --text-dim: #94a3b8;
+}
+
+/* ============================================
+   BASE STYLES
+   ============================================ */
+* {
+  @apply border-border;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Outfit', sans-serif;
+  @apply bg-page text-primary;
+  margin: 0;
+  padding: 0;
+}
+
+/* ============================================
+   TYPOGRAPHY
+   ============================================ */
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Syne', sans-serif;
+  @apply font-bold;
+}
+
+h1 { @apply text-4xl font-bold tracking-tight; }
+h2 { @apply text-3xl font-bold tracking-tight; }
+h3 { @apply text-2xl font-bold; }
+h4 { @apply text-xl font-semibold; }
+h5 { @apply text-lg font-semibold; }
+h6 { @apply text-base font-semibold; }
+
+p {
+  font-family: 'DM Sans', sans-serif;
+  @apply text-base leading-relaxed;
+}
+
+small {
+  @apply text-sm text-text-muted;
+}
+
+/* ============================================
+   UTILITY CLASSES
+   ============================================ */
+
+/* Backgrounds */
+.bg-page {
+  @apply bg-[#050d1a];
+}
+
+.bg-panel {
+  @apply bg-[#0c1628];
+}
+
+.bg-surface {
+  @apply bg-[#0f172a];
+}
+
+/* Borders */
+.border-divider {
+  @apply border-[#1e293b];
+}
+
+.border-subtle {
+  @apply border-[#334155];
+}
+
+/* Text Colors */
+.text-primary {
+  @apply text-[#e2e8f0];
+}
+
+.text-muted {
+  @apply text-[#64748b];
+}
+
+.text-dim {
+  @apply text-[#94a3b8];
+}
+
+/* Interactive Elements */
+.bg-blue-primary {
+  @apply bg-[#2563eb];
+}
+
+.bg-blue-dim {
+  @apply bg-[#1e3a5f];
+}
+
+/* ============================================
+   COMMON PATTERNS
+   ============================================ */
+
+/* Container */
+.container-full {
+  @apply w-full h-full;
+}
+
+.container-page {
+  @apply w-full max-w-7xl mx-auto px-4;
+}
+
+/* Cards & Panels */
+.card {
+  @apply bg-surface border border-divider rounded-lg p-4;
+}
+
+.card-lg {
+  @apply bg-surface border border-divider rounded-lg p-6;
+}
+
+.panel {
+  @apply bg-panel border border-divider rounded-lg;
+}
+
+/* Flex Patterns */
+.flex-center {
+  @apply flex items-center justify-center;
+}
+
+.flex-between {
+  @apply flex items-center justify-between;
+}
+
+.flex-col-center {
+  @apply flex flex-col items-center justify-center;
+}
+
+/* Focus States */
+.focus-ring:focus {
+  outline: none;
+  ring: 2px;
+  ring-color: rgb(37, 99, 235);
+  ring-offset: 2px;
+}
+
+/* Transitions */
+.transition-smooth {
+  @apply transition duration-200 ease-in-out;
+}
+
+.transition-fast {
+  @apply transition duration-100 ease-in-out;
+}
+
+/* Scrollbar Styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-panel;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-subtle rounded-full hover:bg-text-muted;
+}
