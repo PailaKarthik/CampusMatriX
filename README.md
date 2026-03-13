@@ -1,149 +1,187 @@
-🧭 Campus Matrix
-Interactive Campus Mapping & Navigation Platform
-<p align="center"> <img src="https://img.shields.io/badge/React-Frontend-blue?logo=react"/> <img src="https://img.shields.io/badge/Node.js-Backend-green?logo=node.js"/> <img src="https://img.shields.io/badge/MySQL-Database-orange?logo=mysql"/> <img src="https://img.shields.io/badge/AI-RAG-purple"/> <img src="https://img.shields.io/badge/Status-Active-success"/> </p>
+# 🧭 Campus Matrix
+### 📍 Interactive Campus Mapping & Navigation Platform
 
-Campus Matrix is a platform that allows administrators to design interactive campus maps and share them publicly so students and visitors can easily explore buildings, floors, rooms, and class schedules.
+<p align="center">
+  <b>Design • Manage • Explore Campus Maps in Real Time</b>
+</p>
 
-📌 Problem Statement
+<p align="center">
+  <img src="https://img.shields.io/badge/Frontend-React-blue?logo=react"/>
+  <img src="https://img.shields.io/badge/Backend-Node.js-green?logo=node.js"/>
+  <img src="https://img.shields.io/badge/Database-MySQL-orange?logo=mysql"/>
+  <img src="https://img.shields.io/badge/AI-RAG-purple"/>
+  <img src="https://img.shields.io/badge/License-MIT-success"/>
+</p>
 
-Universities and campuses frequently face these challenges:
+---
 
-❌ Visitors cannot find buildings easily
+# 📌 Overview
 
-❌ Students struggle to locate classrooms and labs
+**Campus Matrix** is a modern **digital campus navigation platform** that allows administrators to visually design campus layouts and share them with students, visitors, and staff.
 
-❌ Departments move between blocks regularly
+Instead of relying on outdated printed maps or confusing directions, users can explore buildings, floors, classrooms, and facilities directly from their devices using an **interactive campus map**.
 
-❌ Printed campus maps become outdated quickly
+---
 
-❌ Searching for rooms or classes is inefficient
+# ❗ Problem
 
-💡 Solution
+Large campuses often face navigation issues:
 
-Campus Matrix solves these issues by providing:
+- 🏫 Visitors cannot easily locate buildings
+- 📚 Students struggle to find classrooms and labs
+- 🔄 Departments frequently change locations
+- 🗺 Printed maps quickly become outdated
+- 🔍 Searching for rooms or schedules is inefficient
 
-🗺️ Interactive campus map designer
+---
 
-🏢 Block → Floor → Room hierarchy
+# 💡 Solution
 
-📍 Real-time GPS tracking
+**Campus Matrix replaces static campus maps with a dynamic digital navigation system.**
 
-🔎 AI-powered search using RAG
+Administrators create and manage the campus structure visually, while visitors access the updated campus map through a public link.
 
-📱 Mobile-friendly viewer interface
+Every update made by admins is reflected instantly across the platform.
 
-🔗 Shareable public campus links
+---
 
-Admins build the campus map once — everyone can access the updated version instantly.
+# 🚀 Key Features
 
-🚀 Key Features
-🧑‍💻 Admin Editor
+## 🧑‍💻 Admin Campus Designer
 
-Admins can design and manage the campus layout visually.
+Administrators can design and manage campus maps using a visual editor.
 
-✨ Capabilities
+**Capabilities**
 
-Drag & drop campus components
+- 🏢 Create campus buildings and blocks  
+- 🏗 Define floors inside buildings  
+- 🚪 Design rooms and assign types  
+- 📅 Add classroom timetable information  
+- 🔗 Generate shareable public map links  
 
-Create buildings, blocks, parks, roads
+---
 
-Configure floors and rooms
+## 🗺 Interactive Campus Map
 
-Manage room details and timetables
+Campus Matrix provides a smooth map experience using a canvas rendering engine.
 
-Publish maps with a shareable public link
+**Features**
 
-🗺️ Interactive Map Engine
+- 🔍 Zoom and pan the campus map
+- 🏢 Highlight buildings and rooms
+- 🧭 Navigate blocks and floors
+- 📋 View room details instantly
 
-Powered by React Konva canvas rendering.
+---
 
-Features:
+## 📍 GPS Location Tracking
 
-Zoom & pan campus map
+Users can view their **real-time position on the campus map**.
 
-Highlight buildings and rooms
-
-Dynamic canvas rendering
-
-High performance even with large campuses
-
-📍 GPS Based Positioning
-
-Campus Matrix can show where the user currently is.
-
-Flow:
-
-User opens public link
+```
+User opens campus link
         ↓
 Browser requests GPS permission
         ↓
-Location converted to map coordinates
+Location detected
+        ↓
+Converted to campus coordinates
         ↓
 📍 "You Are Here" marker appears
-🔎 AI Search (RAG)
+```
 
-Users can ask natural language questions:
+This helps visitors understand their location relative to campus buildings.
 
-Example queries:
+---
 
+## 🔎 AI Powered Search (RAG)
+
+Users can ask natural language questions about campus locations.
+
+**Example Queries**
+
+```
 Where is the CSE Computer Lab?
 Which class is happening in CSE101?
 Where is the library?
+```
 
-The system uses Retrieval Augmented Generation (RAG) to provide accurate answers.
+Campus Matrix retrieves relevant data and generates accurate answers using **Retrieval Augmented Generation (RAG)**.
 
-📱 Mobile-Friendly Viewer
+---
 
-The viewer interface is designed mobile-first.
+## 📱 Mobile Friendly Viewer
 
-Tabs:
+The viewer interface is designed primarily for mobile users.
 
-📍 Map
-🔎 Search
+**Two simple tabs**
 
-Perfect for:
+| Tab | Purpose |
+|-----|--------|
+| 📍 Map | Explore campus visually |
+| 🔎 Search | Ask questions about rooms and locations |
 
-New students
+---
 
-Visitors
+# 🏗 System Architecture
 
-Campus navigation
+```
+        ┌────────────────────┐
+        │   React Frontend   │
+        │   (Campus Matrix)  │
+        └──────────┬─────────┘
+                   │
+                   ▼
+           ┌─────────────────┐
+           │  Node.js Server │
+           │   Express API   │
+           └────────┬────────┘
+                    │
+        ┌───────────┴───────────┐
+        ▼                       ▼
+   MySQL Database          ML Service
+     (Railway)              (RAG AI)
+```
 
-🏗️ System Architecture
-            ┌──────────────────┐
-            │   React Client   │
-            │  (Campus Matrix) │
-            └─────────┬────────┘
-                      │
-                      ▼
-             ┌─────────────────┐
-             │  Node.js API    │
-             │   Express.js    │
-             └────────┬────────┘
-                      │
-        ┌─────────────┴─────────────┐
-        ▼                           ▼
-  MySQL Database               ML Service
-  (Railway)                     (RAG AI)
-🧩 Tech Stack
-Frontend
-Technology	Purpose
-React	UI framework
-Redux Toolkit	State management
-React Konva	Canvas map engine
-TailwindCSS	Styling
-Axios	API calls
-Backend
-Technology	Purpose
-Node.js	Backend runtime
-Express.js	REST API
-MySQL (Railway)	Database
-JWT	Authentication
-AI Layer
-Technology	Purpose
-RAG Architecture	AI search
-ML Service	Question answering
-🗂 Project Structure
+---
+
+# 🧩 Tech Stack
+
+## 🎨 Frontend
+
+| Technology | Purpose |
+|------------|--------|
+| ⚛ React | UI framework |
+| 🧠 Redux Toolkit | State management |
+| 🗺 React Konva | Canvas-based map engine |
+| 🎨 TailwindCSS | Styling |
+| 🔗 Axios | API communication |
+
+---
+
+## 🖥 Backend
+
+| Technology | Purpose |
+|------------|--------|
+| 🟢 Node.js | Backend runtime |
+| 🚏 Express.js | REST API |
+| 🗄 MySQL (Railway) | Database |
+| 🔐 JWT | Authentication |
+
+---
+
+## 🤖 AI Layer
+
+| Technology | Purpose |
+|------------|--------|
+| 🧠 RAG Architecture | Context-based AI search |
+| ⚙ ML Service | Natural language query handling |
+
+---
+
+# 📂 Project Structure
+
+```
 campus-matrix
 │
 ├── client
@@ -165,21 +203,44 @@ campus-matrix
 │   └── rag-engine
 │
 └── README.md
-⚙️ Installation
-1️⃣ Clone Repository
+```
+
+---
+
+# ⚙ Installation
+
+## 1️⃣ Clone Repository
+
+```bash
 git clone https://github.com/yourusername/campus-matrix.git
 cd campus-matrix
-2️⃣ Install Dependencies
-Frontend
+```
+
+---
+
+## 2️⃣ Install Dependencies
+
+### Frontend
+
+```bash
 cd client
 npm install
-Backend
+```
+
+### Backend
+
+```bash
 cd server
 npm install
-3️⃣ Configure Environment Variables
+```
 
-Create .env file inside server.
+---
 
+## 3️⃣ Configure Environment Variables
+
+Create `.env` file inside the server folder.
+
+```
 PORT=5000
 
 DB_HOST=
@@ -191,89 +252,128 @@ DB_PORT=
 JWT_SECRET=
 
 ML_SERVICE_URL=http://localhost:8000
-4️⃣ Run Backend
+```
+
+---
+
+## 4️⃣ Run Backend
+
+```bash
 npm run dev
-5️⃣ Run Frontend
+```
+
+---
+
+## 5️⃣ Run Frontend
+
+```bash
 npm run dev
-🧪 Example API Endpoints
-Authentication
+```
+
+---
+
+# 🔗 Example API Endpoints
+
+### 🔐 Authentication
+
+```
 POST /api/auth/register
 POST /api/auth/login
-Projects
+```
+
+---
+
+### 🏢 Projects
+
+```
 POST /api/projects
 GET /api/projects
 PUT /api/projects/:id/bounds
 POST /api/projects/:id/publish
-Map Data
+```
+
+---
+
+### 🗺 Map Data
+
+```
 GET /api/public/:token
 GET /api/public/block/:blockId
 GET /api/public/floor/:floorId
-AI Search
+```
+
+---
+
+### 🤖 AI Search
+
+```
 POST /api/search
+```
 
 Example request:
 
+```json
 {
   "query": "Where is the CSE Computer Lab?"
 }
-📸 Screenshots
+```
 
-Add screenshots after UI implementation.
+---
 
-Screen	Preview
-Registration	🖼
-Dashboard	🖼
-Campus Editor	🖼
-Floor Editor	🖼
-Viewer Map	🖼
-🔒 Security
+# 📈 Scalability
 
-JWT authentication for admin routes
+Campus Matrix is designed with scalability in mind.
 
-Public viewer APIs are read-only
+- 🏫 Supports multiple campuses
+- ⚙ Modular frontend and backend architecture
+- 🤖 AI search handled by separate ML service
+- 🗺 Efficient canvas rendering for large maps
+- 📱 Mobile-first viewer experience
 
-Input validation on all routes
+---
 
-Secure password hashing using bcrypt
+# 🔒 Security
 
-📈 Scalability
+Security features implemented:
 
-Campus Matrix is built with scalability in mind:
+- 🔐 JWT authentication for admin access
+- 🔑 Password hashing using bcrypt
+- 📖 Public map links are read-only
+- 🛡 Input validation on API requests
 
-✔ Multi-campus support
-✔ Modular architecture
-✔ Microservice AI layer
-✔ Lazy loading for map data
-✔ Mobile-first viewer design
+---
 
-🌍 Future Improvements
+# 🌟 Future Improvements
 
-Indoor navigation routes
+Possible future enhancements:
 
-AR campus navigation
+- 🧭 Indoor navigation routes
+- 🥽 AR campus navigation
+- 📅 Room booking system
+- 🎉 Event discovery features
+- 📊 Campus analytics dashboard
 
-Room booking system
+---
 
-Event discovery
-
-Crowd analytics
-
-🤝 Contributing
+# 🤝 Contributing
 
 Contributions are welcome!
 
-Steps:
+```
+1. Fork the repository
+2. Create a new branch
+3. Commit your changes
+4. Open a pull request
+```
 
-Fork the repo
-Create feature branch
-Commit changes
-Open Pull Request
-📜 License
+---
+
+# 📜 License
 
 MIT License
 
-👨‍💻 Authors
+---
 
-Developed by:
+# ⭐ Support
 
-Campus Matrix Team
+If you like this project, consider giving it a **star ⭐ on GitHub**.
