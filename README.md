@@ -168,7 +168,7 @@ The viewer is mobile-first: full-screen map with a drag-to-snap bottom sheet
 
 | Technology | Purpose |
 |------------|--------|
-| ✨ Gemini (`gemini-3.5-flash-lite`) | Grounded campus Q&A, JSON map targets |
+| ✨ Gemini (`gemini-3.8-flash`, auto-fallback) | Grounded campus Q&A, JSON map targets |
 | 🧠 Legacy RAG hook | `POST /api/search` → external ML service (optional) |
 
 ---

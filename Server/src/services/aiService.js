@@ -5,7 +5,7 @@
  */
 const axios = require('axios');
 
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-2.0-flash').trim();
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const CONTEXT_MAX_CHARS = Number(process.env.AI_CONTEXT_MAX_CHARS) > 0
   ? Number(process.env.AI_CONTEXT_MAX_CHARS)
@@ -64,31 +64,46 @@ async function askCampus({ snapshot, question }) {
     error.status = 503;
     throw error;
   }
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
-  const body = {
-    system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-    contents: [{ parts: [{ text: `CAMPUS DATA:\n${snapshot}\n\nSTUDENT QUESTION: ${question}` }] }],
-    generationConfig: { temperature: 0.3, maxOutputTokens: 400, responseMimeType: 'application/json' },
-  };
-  // Free tier occasionally answers 503/429 under load — one quick retry.
+  // Google retires model names regularly (2.0-flash, 2.5-flash, …) — walk a
+  // candidate list so one retired name never kills the assistant. A 404 for
+  // a model means "try the next name"; anything else is a real failure.
+  const candidates = [];
+  for (const name of [GEMINI_MODEL, 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash']) {
+    const trimmed = String(name || '').trim();
+    if (trimmed && !candidates.includes(trimmed)) candidates.push(trimmed);
+  }
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   let raw = '';
   let lastError = null;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const { data } = await axios.post(url, body, {
-        params: { key: GEMINI_API_KEY },
-        timeout: 25000,
-        headers: { 'Content-Type': 'application/json' },
-      });
-      raw = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-      lastError = null;
-      break;
-    } catch (error) {
-      lastError = error;
-      const retryable = error.response?.status === 503 || error.response?.status === 429 || error.code === 'ECONNABORTED';
-      if (!retryable || attempt === 1) break;
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+  for (const model of candidates) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const body = {
+      system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents: [{ parts: [{ text: `CAMPUS DATA:\n${snapshot}\n\nSTUDENT QUESTION: ${question}` }] }],
+      generationConfig: { temperature: 0.3, maxOutputTokens: 400, responseMimeType: 'application/json' },
+    };
+    // Free tier occasionally answers 503/429 under load — one quick retry per model.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const { data } = await axios.post(url, body, {
+          params: { key: GEMINI_API_KEY },
+          timeout: 25000,
+          headers: { 'Content-Type': 'application/json' },
+        });
+        raw = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+        lastError = null;
+        break;
+      } catch (error) {
+        lastError = error;
+        const status = error.response?.status;
+        if (status === 404) break; // retired/unknown model name → next candidate
+        const retryable = status === 503 || status === 429 || error.code === 'ECONNABORTED';
+        if (!retryable || attempt === 1) break;
+        await sleep(1500);
+      }
     }
+    if (!lastError) break; // answered — stop walking the list
+    if (lastError.response?.status !== 404) break; // real failure, not a model name
   }
   if (lastError) {
     const apiMessage = lastError.response?.data?.error?.message || '';
@@ -96,6 +111,11 @@ async function askCampus({ snapshot, question }) {
     // use." for a region-gated model — never leak that raw wording to students.
     if (/location is not supported/i.test(apiMessage)) {
       const err = new Error('The assistant is temporarily unavailable in this region — please try again in a moment');
+      err.status = 503;
+      throw err;
+    }
+    if (/no longer available|was not found|could not be found|not supported/i.test(apiMessage)) {
+      const err = new Error('The assistant needs a quick model update — please tell the campus team');
       err.status = 503;
       throw err;
     }

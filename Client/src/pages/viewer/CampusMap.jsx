@@ -164,6 +164,11 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
   // Single-finger drag pans; two fingers pinch-zoom + pan together.
   const pointersRef = useRef(new Map())
   const pinchRef = useRef(null)
+  const lastTapRef = useRef(null)
+  // Fresh view for gesture continuations (pinch → one-finger pan) without
+  // waiting for a re-render to refresh the closure.
+  const viewRef = useRef(view)
+  useEffect(() => { viewRef.current = view }, [view])
   const bounds = campus?.bounds
   const rawMarker = !floor && location && bounds ? gpsToCanvas(location.latitude, location.longitude, width, height, {
     north: bounds.max_lat, south: bounds.min_lat, west: bounds.min_lng, east: bounds.max_lng,
@@ -275,17 +280,16 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
     // the old `button !== 0` check killed finger drags on mobile.
     if (event.pointerType === 'mouse' && event.button !== 0) return
     try { pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY }) } catch { /* noop */ }
-    // Second finger down → begin pinch (pan/zoom together from here).
+    // Second finger down → begin pinch (zoom anchored at the fingers from here).
     if (pointersRef.current.size === 2) {
       const pts = [...pointersRef.current.values()]
-      const dist = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y))
       pinchRef.current = {
-        startDist: dist,
-        startZoom: view.zoom, startX: view.x, startY: view.y,
-        midX: (pts[0].x + pts[1].x) / 2, midY: (pts[0].y + pts[1].y) / 2,
+        lastDist: Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+        lastMidX: (pts[0].x + pts[1].x) / 2, lastMidY: (pts[0].y + pts[1].y) / 2,
       }
       pointer.current = null
       suppressClick.current = true
+      try { svg.current?.setPointerCapture(event.pointerId) } catch { /* noop */ }
       return
     }
     if (!event.isPrimary) return
@@ -343,6 +347,11 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
     }
     const resizing = event.target.closest('[data-resize]')?.dataset.resize || null
     const resizingOn = Boolean(onResize && entry && resizing)
+    // Capture touch immediately so the finger owns the gesture from the first
+    // pixel — waiting for 5px of travel is what made drags feel stuck.
+    if (event.pointerType !== 'mouse') {
+      try { svg.current?.setPointerCapture(event.pointerId) } catch { /* noop */ }
+    }
     pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, scale, view, entry, resizing: resizingOn ? resizing : false, moved: false }
   }
 
@@ -356,24 +365,27 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
     if (pointersRef.current.has(event.pointerId)) {
       pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     }
-    // Two fingers → pinch-zoom anchored at the gesture, plus pan follow.
-    if (pointersRef.current.size === 2 && pinchRef.current) {
+    // Two fingers → incremental pinch-zoom anchored under the fingers.
+    // Each move applies only the delta since the previous event, so the
+    // sheet stays glued to the fingers instead of jumping.
+    if (pointersRef.current.size === 2) {
       const pts = [...pointersRef.current.values()]
       const dist = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y))
       const midX = (pts[0].x + pts[1].x) / 2
       const midY = (pts[0].y + pts[1].y) / 2
       const pinch = pinchRef.current
-      const factor = dist / pinch.startDist
-      const nextZoom = Math.max(1, Math.min(5, pinch.startZoom * factor))
-      let scale = null
-      try { scale = svg.current?.getScreenCTM()?.a || null } catch { scale = null }
-      // Finger midpoint drift pans the sheet 1:1 in canvas units.
-      const dxCanvas = scale ? (midX - pinch.midX) / scale : 0
-      const dyCanvas = scale ? (midY - pinch.midY) / scale : 0
-      setView(() => clampView(nextZoom,
-        pinch.startX - dxCanvas,
-        pinch.startY - dyCanvas))
-      event.preventDefault?.()
+      if (!pinch) {
+        pinchRef.current = { lastDist: dist, lastMidX: midX, lastMidY: midY }
+        return
+      }
+      const factor = dist / Math.max(1, pinch.lastDist)
+      pinchRef.current = { lastDist: dist, lastMidX: midX, lastMidY: midY }
+      // Clamp the per-event step so a noisy touch frame can't fling the zoom.
+      const step = Math.max(0.9, Math.min(1.1, factor))
+      if (step !== 1) zoomAt(midX, midY, step)
+      if (typeof event.preventDefault === 'function') {
+        try { event.preventDefault() } catch { /* noop */ }
+      }
       return
     }
     const start = pointer.current
@@ -489,10 +501,15 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
       start.nextPosition = { id: start.entry.id, x, y }
       setDragged(start.nextPosition)
     } else {
+      // Fresh screen scale every move — after a pinch the viewBox changed, so
+      // the scale captured at press-down pans at the wrong speed (too fast or
+      // frozen). Live scale keeps one finger glued 1:1 to the sheet.
+      let liveScale = start.scale
+      try { liveScale = svg.current?.getScreenCTM()?.a || start.scale } catch { /* keep press scale */ }
       setView({
         ...start.view,
-        x: Math.max(0, Math.min(width - visibleWidth, start.view.x - dx / start.scale)),
-        y: Math.max(0, Math.min(height - visibleHeight, start.view.y - dy / start.scale)),
+        x: Math.max(0, Math.min(width - visibleWidth, start.view.x - dx / liveScale)),
+        y: Math.max(0, Math.min(height - visibleHeight, start.view.y - dy / liveScale)),
       })
     }
   }
@@ -500,11 +517,37 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
   function finish(event) {
     try { pointersRef.current.delete(event.pointerId) } catch { /* noop */ }
     if (pointersRef.current.size < 2) pinchRef.current = null
-    // A pinch ending leaves no single-finger drag behind — wait for a fresh press.
-    if (pointersRef.current.size === 1) { pointer.current = null; return }
+    // Pinch over with one finger still down → that finger keeps panning with
+    // the CURRENT view (no lift-and-press-again needed).
+    if (pointersRef.current.size === 1) {
+      const remaining = [...pointersRef.current.entries()][0]
+      let liveScale = null
+      try { liveScale = svg.current?.getScreenCTM()?.a || null } catch { liveScale = null }
+      pointer.current = {
+        id: remaining[0], x: remaining[1].x, y: remaining[1].y,
+        scale: liveScale || 1, view: { ...viewRef.current },
+        entry: null, resizing: false, moved: true,
+      }
+      suppressClick.current = true
+      return
+    }
     if (pointersRef.current.size > 0) return
     const start = pointer.current
+    if (!start) { pointer.current = null; return }
     if (start?.id !== event.pointerId) return
+    // Double-tap empty map → step-zoom in at the tap (phones have no wheel).
+    if (!start.moved && !start.entry && !start.origin && !start.lineDraw && !start.rotateDrag && !start.curveDrag) {
+      const now = Date.now()
+      const last = lastTapRef.current
+      if (last && now - last.at < 320 && Math.hypot(event.clientX - last.x, event.clientY - last.y) < 32) {
+        lastTapRef.current = null
+        pointer.current = null
+        suppressClick.current = true
+        zoomAt(event.clientX, event.clientY, 1.6)
+        return
+      }
+      lastTapRef.current = { at: now, x: event.clientX, y: event.clientY }
+    }
     pointer.current = null
     if (start.origin) {
       if (onDraw && event.type === 'pointerup' && start.rectangle?.width >= 10 && start.rectangle.height >= 10) {
