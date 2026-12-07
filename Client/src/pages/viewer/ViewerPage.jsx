@@ -1033,6 +1033,8 @@ function Campus({ campus, token }) {
               selectedId={floor ? room?.id : block?.id} location={locationForMap} heading={live.outside ? null : heading}
               target={floor ? null : targetMarker} follow={live.tracking && live.follow ? locationForMap : null}
               orientation={campus.orientation_deg ?? 0}
+              onUserPan={() => live.setFollow(false)}
+              onFollowResume={() => live.setFollow(true)}
               onSelect={(entry) => {
                 if (!entry) return
                 if (floor) { open(block, floor, entry); return }
@@ -1219,7 +1221,6 @@ function SharedCampus({ token }) {
   const { data, error, loading, retry } = usePublicData(`/public/${encodeURIComponent(token)}`, isMap)
   if (data) return <Campus campus={data} token={token} />
   return <main className="viewer-container viewer-campus">
-    <Link to="/" className="viewer-back"><span aria-hidden="true">←</span><span className="viewer-back-label"> All campuses</span></Link>
     {loading && <CampusSkeleton />}
     {error && <DirectoryStatus error={error} retry={retry} />}
   </main>

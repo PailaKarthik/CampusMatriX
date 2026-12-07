@@ -96,7 +96,7 @@ function Footprint({ shape, width, height, bend = 0 }) {
   return <rect width={width} height={height} rx={Math.min(8, width / 5, height / 5)} />
 }
 
-export default function CampusMap({ campus, floor, selectedId, location, heading, target, follow, backdropUrl, backdropTiles, backdropOpacity = 0.45, orientation = null, authoring, onSelect, onMove, onResize, onCurve, onRotate, drawKind, onDropComponent, onDraw, viewKey }) {
+export default function CampusMap({ campus, floor, selectedId, location, heading, target, follow, backdropUrl, backdropTiles, backdropOpacity = 0.45, orientation = null, authoring, onSelect, onMove, onResize, onCurve, onRotate, drawKind, onDropComponent, onDraw, onUserPan, onFollowResume, viewKey }) {
   const width = floor ? FLOOR_WIDTH : campus.canvas_width || 800
   const height = floor ? FLOOR_HEIGHT : campus.canvas_height || 600
   const entries = floor ? floor.rooms : campus.blocks
@@ -165,6 +165,11 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
   const pointersRef = useRef(new Map())
   const pinchRef = useRef(null)
   const lastTapRef = useRef(null)
+  // Viewer callbacks via refs so mid-gesture calls never hit a stale closure.
+  const userPanRef = useRef(null)
+  const followResumeRef = useRef(null)
+  userPanRef.current = onUserPan
+  followResumeRef.current = onFollowResume
   // Fresh view for gesture continuations (pinch → one-finger pan) without
   // waiting for a re-render to refresh the closure.
   const viewRef = useRef(view)
@@ -211,6 +216,9 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
       const zoom = Math.max(previous.zoom, 2)
       return clampView(zoom, marker.x - width / zoom / 2, marker.y - height / zoom / 2)
     })
+    // Explicit tap on the locate button resumes follow-me; manual pans
+    // (onUserPan) turn it back off. This is the Google-Maps contract.
+    followResumeRef.current?.()
   }
 
   const visibleWidth = width / view.zoom
@@ -438,6 +446,10 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
       svg.current.setPointerCapture(event.pointerId)
       start.moved = true
       suppressClick.current = true
+      // First intentional map drag: the visitor took control — stop yanking
+      // the view back to the GPS dot on every fix (follow-me disengages).
+      // Authoring drags (entries) never pass a handler, so they're unaffected.
+      if (!start.entry) userPanRef.current?.()
     }
     if (start.entry) {
       const { position, dimensions } = start.entry
