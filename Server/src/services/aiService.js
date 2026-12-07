@@ -15,6 +15,34 @@ function isAssistantEnabled() {
   return GEMINI_API_KEY.length > 0;
 }
 
+/**
+ * Optional egress proxy for the Gemini call only (nothing else is routed).
+ * Google sometimes rejects a cloud server's own egress IP with 400
+ * "User location is not supported for the API use." — even in supported
+ * countries (bad geo-IP mapping of that IP range). Routing just this call
+ * through a proxy in a clean region is the escape hatch that needs no
+ * server move: set AI_PROXY_URL=https://user:pass@host:port
+ */
+function geminiProxy() {
+  const raw = (process.env.AI_PROXY_URL || '').trim();
+  if (!raw) return undefined;
+  try {
+    const parsed = new URL(raw);
+    const proxy = { protocol: parsed.protocol.replace(/:$/, '') || 'http', host: parsed.hostname };
+    if (parsed.port) proxy.port = Number(parsed.port);
+    if (parsed.username || parsed.password) {
+      proxy.auth = {
+        username: decodeURIComponent(parsed.username),
+        password: decodeURIComponent(parsed.password),
+      };
+    }
+    return proxy;
+  } catch {
+    console.error('[assistant] Ignoring invalid AI_PROXY_URL');
+    return undefined;
+  }
+}
+
 /** Compact grounded snapshot: rooms + faculty + full weekly timetables. */
 function buildCampusSnapshot(campus, { day, time } = {}) {
   const lines = [];
@@ -73,6 +101,7 @@ async function askCampus({ snapshot, question }) {
     if (trimmed && !candidates.includes(trimmed)) candidates.push(trimmed);
   }
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const proxy = geminiProxy();
   let raw = '';
   let lastError = null;
   for (const model of candidates) {
@@ -89,6 +118,7 @@ async function askCampus({ snapshot, question }) {
           params: { key: GEMINI_API_KEY },
           timeout: 25000,
           headers: { 'Content-Type': 'application/json' },
+          ...(proxy ? { proxy } : {}),
         });
         raw = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
         lastError = null;
@@ -107,10 +137,16 @@ async function askCampus({ snapshot, question }) {
   }
   if (lastError) {
     const apiMessage = lastError.response?.data?.error?.message || '';
-    // Google sometimes answers 400 "User location is not supported for the API
-    // use." for a region-gated model — never leak that raw wording to students.
+    const status = lastError.response?.status;
+    // Owner-visible diagnostics (Render logs): model + Google status + raw
+    // wording. No question/snapshot content is logged here.
+    console.error('[assistant] Gemini call failed', { status, apiMessage: apiMessage.slice(0, 200), viaProxy: Boolean(proxy) });
+    // Google checks the SERVER's egress IP, not the student. A 400
+    // "User location is not supported" means Google rejects this server
+    // region's IP range (known flaky geo-IP, even in supported countries) —
+    // retrying the same call can never succeed. Fix = new API region or proxy.
     if (/location is not supported/i.test(apiMessage)) {
-      const err = new Error('The assistant is temporarily unavailable in this region — please try again in a moment');
+      const err = new Error('The AI service is blocked from this server region — the campus team needs to move the API region or set AI_PROXY_URL (details in server logs)');
       err.status = 503;
       throw err;
     }

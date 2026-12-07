@@ -326,6 +326,12 @@ redeploy; changing `CORS_ORIGIN` needs a Render redeploy.)
 up to ~60 s — the client’s 30 s API timeout and loaders account for this, warm
 with one `/health/live` hit before demos); Vercel stays instant on the edge;
 set `CORS_ORIGIN` exactly; rotating `JWT_SECRET` signs everyone out.
+**Assistant region blocks:** Google checks the *server's* egress IP, and
+rejects some cloud IP ranges with `User location is not supported` — even in
+supported countries (flaky geo-IP; widely reported from Singapore/US hosts).
+Retrying can't fix it. Fix = recreate the API service in another Render region
+(Oregon is the safest bet) or set `AI_PROXY_URL` to route just the Gemini call
+through a proxy; the real Google wording lands in the server logs.
 
 ---
 

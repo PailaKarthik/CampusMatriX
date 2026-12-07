@@ -42,6 +42,8 @@ services:
         value: 10mb
       - key: GEMINI_API_KEY
         sync: false # optional — Ask-campus assistant stays hidden without it
+      - key: AI_PROXY_URL
+        sync: false # optional escape hatch if Google geo-blocks the server region
       - key: STORAGE_BUCKET
         sync: false # optional — Neon Object Storage (public_read bucket)
       - key: STORAGE_ENDPOINT
