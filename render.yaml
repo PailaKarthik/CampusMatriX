@@ -1,22 +1,18 @@
-# Render blueprint for Campus Matrix (free tier friendly).
+# Render blueprint for Campus Matrix backend (free tier friendly).
 #
-# Two equivalent ways to deploy:
-#   A. Click "New +" → "Blueprint" in Render, point it at this repo.
-#      Render reads this file and creates both services below.
-#   B. Create the two services manually (dashboard steps are in README.md)
-#      and copy the same settings.
+# Split hosting (recommended):
+#   - Backend → Render Web Service (this file)
+#   - Frontend → Vercel (see Client/vercel.json + README deploy section)
 #
-# AFTER the first deploy, set the cross-service URLs (Render can't know them
-# ahead of time):
-#   1. Open the API service → copy its public URL, e.g.
-#      https://campus-matrix-api.onrender.com
-#   2. Open the web app service → Environment → set
-#      VITE_API_URL=https://campus-matrix-api.onrender.com/api
-#      (must be the /api suffix), then "Manual Deploy → Clear build cache &
-#      deploy" so Vite bakes it in at build time.
-#   3. Open the API service → Environment → set
-#      CORS_ORIGIN=https://campus-matrix-app.onrender.com
-#      then redeploy the API.
+# Steps:
+#   1. Render Dashboard → New + → Blueprint → point at this repo.
+#      Render creates the API service below.
+#   2. Deploy the frontend on Vercel (Root Directory `Client`,
+#      env VITE_API_URL=https://<your-api>.onrender.com/api).
+#   3. Back on Render: set the API's CORS_ORIGIN to the Vercel URL
+#      (e.g. https://campus-matrix.vercel.app) and redeploy the API.
+#      Vite bakes VITE_API_URL in at BUILD time; changing it needs a
+#      Vercel redeploy, changing CORS_ORIGIN needs a Render redeploy.
 
 services:
   # ---------- Backend API (Node + Express + Postgres via Neon) ----------
@@ -41,7 +37,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGIN
-        sync: false # e.g. https://campus-matrix-app.onrender.com
+        sync: false # e.g. https://campus-matrix.vercel.app
       - key: BODY_LIMIT
         value: 10mb
       - key: GEMINI_API_KEY
@@ -56,19 +52,3 @@ services:
         sync: false
       - key: STORAGE_SECRET_ACCESS_KEY
         sync: false
-
-  # ---------- Frontend (Vite SPA, served as a static site) ----------
-  - type: web
-    name: campus-matrix-app
-    runtime: static
-    rootDir: Client
-    buildCommand: npm install && npm run build
-    staticPublishPath: ./dist
-    # Single-page app: every route serves index.html, React Router takes over.
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    envVars:
-      - key: VITE_API_URL
-        sync: false # e.g. https://campus-matrix-api.onrender.com/api

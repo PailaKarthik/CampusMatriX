@@ -186,7 +186,7 @@ CampusMatriX
 │   ├── src/controllers | routes | models | middleware | services | config
 │   ├── database/migrations/   # idempotent SQL (run via npm run db:init)
 │   └── .env.example
-├── render.yaml           # Render blueprint (API + static site)
+├── render.yaml           # Render blueprint (backend API; frontend lives on Vercel)
 └── README.md
 ```
 
@@ -297,29 +297,34 @@ POST /api/assistant/ask
 
 ---
 
-# 🚀 Deploy free on Render (+ Neon)
+# 🚀 Deploy free: Render API + Vercel frontend (+ Neon DB)
 
-Backend = Render **Web Service** (Node). Frontend = Render **Static Site**.
+Backend = Render **Web Service** (Node). Frontend = Vercel (edge CDN).
 Database stays on Neon.
 
-**Backend** — New + → Web Service → select repo:
-- Root Directory `Server`, Build `npm install`, Start `npm start`
-- Pre-Deploy Command: `npm run db:init`
-- Env: `NODE_ENV=production`, `DATABASE_URL` (pooled), `DATABASE_URL_DIRECT`,
-  `JWT_SECRET` (Generate), `CORS_ORIGIN` (frontend URL, step 2),
+**1. Backend** — Render Dashboard → New + → Blueprint → select repo
+(`render.yaml` declares the API service):
+- Env: `NODE_ENV=production`, `DATABASE_URL` (Neon pooled),
+  `DATABASE_URL_DIRECT` (Neon direct, for `db:init`), `JWT_SECRET` (Generate),
+  `CORS_ORIGIN` = placeholder for now (step 3),
   optional `GEMINI_API_KEY`, `STORAGE_*`
+- Deploy. Copy the API URL, e.g. `https://campus-matrix-api.onrender.com`.
+  Health lives at `/health/live`. Pre-deploy runs `npm run db:init` every deploy.
 
-**Frontend** — New + → Static Site → select repo:
-- Root Directory `Client`, Build `npm install && npm run build`, Publish `dist`
-- Env: `VITE_API_URL=https://<your-api>.onrender.com/api`
-- Rewrite rule: `/* → /index.html`
+**2. Frontend** — Vercel Dashboard → Add New → Project → import repo:
+- Root Directory: `Client` (Framework preset: Vite — `Client/vercel.json`
+  already sets build `npm run build`, output `dist`, SPA rewrite to `/index.html`)
+- Environment: `VITE_API_URL=https://<your-api>.onrender.com/api` (with `/api`)
+- Deploy. Copy the app URL, e.g. `https://campus-matrix.vercel.app`.
 
-Then set the API's `CORS_ORIGIN` to the static-site URL and redeploy the API.
-Or: New + → **Blueprint** with the included `render.yaml`, then fill the
-`sync: false` values and wire the two URLs.
+**3. Wire them** — back on Render API → Environment → set
+`CORS_ORIGIN=https://<your-app>.vercel.app` → Manual Deploy → redeploy.
+(Vite bakes `VITE_API_URL` at build time, so changing it needs a Vercel
+redeploy; changing `CORS_ORIGIN` needs a Render redeploy.)
 
-**Free-tier notes:** services sleep after ~15 min idle (first request can take
-up to ~60 s — the client’s 30 s API timeout and loaders account for this);
+**Free-tier notes:** Render sleeps after ~15 min idle (first request can take
+up to ~60 s — the client’s 30 s API timeout and loaders account for this, warm
+with one `/health/live` hit before demos); Vercel stays instant on the edge;
 set `CORS_ORIGIN` exactly; rotating `JWT_SECRET` signs everyone out.
 
 ---
@@ -330,7 +335,7 @@ set `CORS_ORIGIN` exactly; rotating `JWT_SECRET` signs everyone out.
 - [x] Central error handler, request IDs, graceful shutdown, pg pool guards
 - [x] Parameterized SQL, strict validators, photo index sized for multi-MB URLs
 - [x] Client error boundary + suspense fallback, two-tap deletes (no `window.confirm`)
-- [x] Lockfiles committed, `.env` never committed, `render.yaml` + health probes
+- [x] Lockfiles committed, `.env` never committed, `render.yaml` + `vercel.json` + health probes
 
 ---
 
