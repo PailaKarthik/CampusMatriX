@@ -160,6 +160,10 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
   }, [backdropTiles, backdropUrl, campus, floor, width, height])
   const pointer = useRef(null)
   const suppressClick = useRef(false)
+  // Multi-touch: track active pointers so pinch-zoom works on phones.
+  // Single-finger drag pans; two fingers pinch-zoom + pan together.
+  const pointersRef = useRef(new Map())
+  const pinchRef = useRef(null)
   const bounds = campus?.bounds
   const rawMarker = !floor && location && bounds ? gpsToCanvas(location.latitude, location.longitude, width, height, {
     north: bounds.max_lat, south: bounds.min_lat, west: bounds.min_lng, east: bounds.max_lng,
@@ -267,7 +271,24 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
   }
 
   function start(event) {
-    if (!event.isPrimary || event.button !== 0) return
+    // Mouse: only left-button drags. Touch/pen: any contact counts —
+    // the old `button !== 0` check killed finger drags on mobile.
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    try { pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY }) } catch { /* noop */ }
+    // Second finger down → begin pinch (pan/zoom together from here).
+    if (pointersRef.current.size === 2) {
+      const pts = [...pointersRef.current.values()]
+      const dist = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y))
+      pinchRef.current = {
+        startDist: dist,
+        startZoom: view.zoom, startX: view.x, startY: view.y,
+        midX: (pts[0].x + pts[1].x) / 2, midY: (pts[0].y + pts[1].y) / 2,
+      }
+      pointer.current = null
+      suppressClick.current = true
+      return
+    }
+    if (!event.isPrimary) return
     const matrix = svg.current?.getScreenCTM()
     const scale = matrix?.a
     if (!scale) return
@@ -303,7 +324,9 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
         return
       }
     }
-    if (!entry && view.zoom === 1) return
+    // At zoom 1 the whole sheet is visible — mouse has nothing to pan,
+    // but touch must still track the finger so pinch can start from zoom 1.
+    if (!entry && view.zoom === 1 && event.pointerType === 'mouse') return
     const rotateTarget = event.target.closest('[data-rotate]')
     if (rotateTarget && (onRotate || onResize) && entry) {
       svg.current.setPointerCapture(event.pointerId)
@@ -329,6 +352,30 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
   }
 
   function move(event) {
+    // Keep the pinch tracker fresh for every contact point.
+    if (pointersRef.current.has(event.pointerId)) {
+      pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    }
+    // Two fingers → pinch-zoom anchored at the gesture, plus pan follow.
+    if (pointersRef.current.size === 2 && pinchRef.current) {
+      const pts = [...pointersRef.current.values()]
+      const dist = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y))
+      const midX = (pts[0].x + pts[1].x) / 2
+      const midY = (pts[0].y + pts[1].y) / 2
+      const pinch = pinchRef.current
+      const factor = dist / pinch.startDist
+      const nextZoom = Math.max(1, Math.min(5, pinch.startZoom * factor))
+      let scale = null
+      try { scale = svg.current?.getScreenCTM()?.a || null } catch { scale = null }
+      // Finger midpoint drift pans the sheet 1:1 in canvas units.
+      const dxCanvas = scale ? (midX - pinch.midX) / scale : 0
+      const dyCanvas = scale ? (midY - pinch.midY) / scale : 0
+      setView(() => clampView(nextZoom,
+        pinch.startX - dxCanvas,
+        pinch.startY - dyCanvas))
+      event.preventDefault?.()
+      return
+    }
     const start = pointer.current
     if (start?.id !== event.pointerId) return
     if (start.origin) {
@@ -451,6 +498,11 @@ export default function CampusMap({ campus, floor, selectedId, location, heading
   }
 
   function finish(event) {
+    try { pointersRef.current.delete(event.pointerId) } catch { /* noop */ }
+    if (pointersRef.current.size < 2) pinchRef.current = null
+    // A pinch ending leaves no single-finger drag behind — wait for a fresh press.
+    if (pointersRef.current.size === 1) { pointer.current = null; return }
+    if (pointersRef.current.size > 0) return
     const start = pointer.current
     if (start?.id !== event.pointerId) return
     pointer.current = null

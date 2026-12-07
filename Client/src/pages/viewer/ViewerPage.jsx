@@ -62,32 +62,11 @@ function DirectorySkeleton() {
 }
 
 function CampusSkeleton() {
+  // Same animated grid-wave loader as the directory — one consistent
+  // loading language on every device, no shimmer skeleton cards.
   return (
-    <div className="viewer-explore" role="status" aria-label="Loading campus map">
-      <div className="viewer-explore-main" aria-hidden="true">
-        <div className="viewer-topbar">
-          <span className="viewer-back-btn viewer-shimmer" />
-          <span className="viewer-topsearch viewer-shimmer" />
-          <span className="viewer-live-fab viewer-live-circle viewer-shimmer" />
-        </div>
-        <div className="viewer-map-full">
-          <div className="viewer-skeleton-map"><span className="viewer-radar" /><span className="viewer-skeleton-pin" /></div>
-        </div>
-      </div>
-      <div className="viewer-explore-panel" aria-hidden="true">
-        <span className="viewer-panel-handle"><span /></span>
-        <div className="viewer-panel-head">
-          <span className="viewer-skeleton-line title viewer-shimmer" style={{ flex: '1 1 auto' }} />
-          <span className="viewer-places-count">…</span>
-        </div>
-        <div className="viewer-panel-body"><div className="viewer-panel-scroll">
-          <span className="viewer-skeleton-line short viewer-shimmer" />
-          <span className="viewer-skeleton-line viewer-shimmer" />
-          <span className="viewer-skeleton-line viewer-shimmer" />
-          <span className="viewer-skeleton-line short viewer-shimmer" />
-          <span className="viewer-skeleton-line viewer-shimmer" />
-        </div></div>
-      </div>
+    <div className="viewer-loading-full loader-wave" role="status" aria-label="Loading campus map">
+      <p className="viewer-loading-text">Loading campus map<span className="viewer-loading-dots" aria-hidden="true"><i /><i /><i /></span></p>
     </div>
   )
 }
@@ -1000,9 +979,6 @@ function Campus({ campus, token }) {
             </div>
           )}
         </div>
-        {campus.bounds && <button className="viewer-live-fab viewer-live-circle" onClick={live.tracking ? live.stop : live.start} disabled={live.starting} aria-pressed={live.tracking} title={live.tracking ? 'Stop live location' : 'Go live'} aria-label={live.starting ? 'Starting live location' : live.tracking ? 'Stop live location' : 'Go live'}>
-          <span className="viewer-live-radar" aria-hidden="true"><Icon name="locate" size={16} /></span>
-        </button>}
         <AskCampus token={token} onNavigate={(target) => {
           const building = campus.blocks.find((entry) => String(entry.id) === String(target?.blockId))
           if (!building) return
@@ -1075,11 +1051,6 @@ function Campus({ campus, token }) {
                   {block.floors.map((level) => <option key={level.id} value={level.id}>{floorName(level)}</option>)}
                 </select>
               </label>
-            )}
-            {live.tracking && (
-              <span className="viewer-chip-btn viewer-live-flag" title="Live location is on">
-                <span className="viewer-live-dot" data-live aria-hidden="true" /> Live
-              </span>
             )}
           </div>
         )}

@@ -126,9 +126,9 @@
 .viewer-map-place > :is(rect, ellipse, polygon) { fill: var(--place-fill); fill-opacity: .55; stroke: var(--place-stroke, #7b97ff); stroke-width: 2; vector-effect: non-scaling-stroke; transition: fill 160ms ease, stroke 160ms ease; }
 .viewer-map-place:is(:hover, :focus-visible, [aria-pressed="true"]) > :is(rect, ellipse, polygon) { fill-opacity: .78; stroke: #fff; stroke-width: 2.5; }
 .viewer-map-place text { fill: #dbe5ff; font-weight: 600; pointer-events: none; }
-.viewer-map-controls { position: absolute; inset: auto 12px 12px auto; display: flex; gap: 6px; }
-.viewer-map-controls .viewer-button { min-height: 38px; padding: 6px 10px; background: #101d38f0; }
-.viewer-zoom-level { display: inline-flex; align-items: center; min-height: 38px; padding: 6px 12px; border-radius: 9px; background: #101d38f0; border: 1px solid #35507f; color: #dbe5ff; font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.viewer-map-controls { position: absolute; inset: auto 12px 12px auto; display: flex; align-items: center; gap: 5px; }
+.viewer-map-controls .viewer-button { min-height: 34px; min-width: 34px; padding: 6px 8px; border-radius: 10px; background: #101d38f0; }
+.viewer-zoom-level { display: inline-flex; align-items: center; min-height: 34px; padding: 5px 10px; border-radius: 9px; background: #101d38f0; border: 1px solid #35507f; color: #dbe5ff; font-size: .74rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .viewer-map-hint { position: absolute; inset: auto auto 12px 12px; color: #8fa3c8; background: #101d38ee; border: 1px solid #2e456f; border-radius: 8px; padding: 5px 10px; font-size: .74rem; font-weight: 600; letter-spacing: .02em; pointer-events: none; }
 .viewer-map-tiles image { animation: cm-tile-in .45s ease both; }
 @keyframes cm-tile-in { from { opacity: 0; } to { opacity: 1; } }
@@ -780,4 +780,81 @@ select.viewer-chip-btn option { background: #101d38; color: #dbe5ff; }
   .landing-list.is-in .landing-card { animation: none; }
   .landing-card::before { display: none; }
   .viewer-live-float[data-live] .viewer-live-dot, .landing-pulse { animation: none; }
+}
+
+/* ---------- Mobile comfort pass: map first, compact tools, calm sheet ----------
+   Phones only — every rule below lives inside max-width so laptop/desktop
+   pixels don't move at all. */
+@media (max-width: 760px) {
+  /* Map is the hero: it renders first, everything else stacks under it. */
+  .viewer-explore-main { gap: 6px; padding: 6px 6px 0; }
+  .viewer-explore-main .viewer-map-full { order: -1; min-height: 0; }
+  .viewer-explore-main .viewer-topbar { order: 0; }
+  .viewer-explore-main .viewer-destination { order: 1; }
+  .viewer-explore-main .viewer-hint { order: 2; }
+
+  /* Top bar below the map: one tight row, small controls, never wraps twice. */
+  .viewer-explore .viewer-topbar { gap: 6px; padding: 0 2px; flex-wrap: nowrap; }
+  .viewer-topbar .viewer-back-btn { width: 32px; height: 32px; min-height: 32px; font-size: .9rem; }
+  .viewer-explore .viewer-topsearch { min-height: 40px; padding: 4px 5px 4px 12px; gap: 6px; }
+  .viewer-topsearch input { font-size: .86rem; min-height: 30px; }
+  .viewer-topsearch-clear { width: 26px; height: 26px; font-size: .65rem; }
+  .viewer-ask-fab { min-height: 38px; padding: 0 12px; font-size: .76rem; gap: 5px; }
+  .viewer-target-clear { width: 32px; height: 32px; }
+
+  /* Floor tools leave the map: a separate slim bar docked under the map,
+     never floating over the sheet. */
+  .viewer-map-full { flex-direction: column; }
+  .viewer-map-full .viewer-map { flex: 1 1 auto; min-height: 0; }
+  .viewer-floor-float {
+    position: static; order: -1; z-index: 2;
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 8px 0; margin: 0; max-width: 100%; overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .viewer-floor-float::-webkit-scrollbar { display: none; }
+  .viewer-chip-btn { font-size: .72rem; padding: 6px 11px; min-height: 30px; white-space: nowrap; }
+  .viewer-map-floorselect { max-width: 52vw; }
+  .viewer-map-floorselect select {
+    min-height: 32px; padding: 6px 30px 6px 12px; font-size: .76rem;
+    background-position: right 10px center;
+  }
+
+  /* Zoom cluster: small, bottom-right, can't touch the Show-rooms pill. */
+  .viewer-map-controls { inset: auto 8px 8px auto; gap: 4px; align-items: center; }
+  .viewer-map-controls .viewer-button { min-width: 32px; min-height: 32px; padding: 5px 7px; border-radius: 9px; }
+  .viewer-map-controls .viewer-button svg { width: 14px; height: 14px; }
+  .viewer-zoom-level { min-height: 30px; padding: 4px 8px; font-size: .68rem; border-radius: 8px; }
+  .viewer-map-showrooms {
+    left: 8px; bottom: 8px; min-height: 40px; padding: 9px 14px; font-size: .8rem;
+    max-width: calc(100% - 148px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .viewer-north { display: none; }
+
+  /* Destination + hint: single compact rows under the controls. */
+  .viewer-destination { gap: 8px; padding: 8px 10px; border-radius: 12px; }
+  .viewer-destination-pin { width: 30px; height: 30px; border-radius: 9px; }
+  .viewer-destination-main strong { font-size: .88rem; }
+  .viewer-destination-meta { font-size: .74rem; gap: 6px; }
+  .viewer-destination-sub { font-size: .72rem; }
+  .viewer-destination .viewer-button { min-height: 34px; padding: 5px 10px; font-size: .74rem; }
+  .viewer-hint { padding: 8px 10px; font-size: .76rem; gap: 8px; }
+
+  /* Bottom sheet: calm, tight, map keeps most of the screen. */
+  .viewer-explore-panel { margin: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); border-radius: 16px; }
+  .viewer-panel-handle { padding: 8px 0 4px; }
+  .viewer-panel-head { padding: 2px 12px 6px; }
+  .viewer-panel-head h1 { font-size: .98rem; }
+  .viewer-panel-head .viewer-uni { font-size: .72rem; }
+  .viewer-places-count { min-height: 26px; padding: 3px 10px; font-size: .72rem; }
+  .viewer-panel-body { max-height: 20vh; padding: 0 6px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
+  .viewer-explore-panel[data-open] .viewer-panel-body { max-height: 44dvh; }
+  .viewer-explore-panel[data-down] .viewer-panel-body { max-height: 15dvh; }
+  .viewer-panel-scroll { gap: 8px; }
+  .viewer-places-eyebrow { font-size: .64rem; }
+  .viewer-list { gap: 6px; }
+  .viewer-list li > :is(a, button) { min-height: 52px; padding: 9px 11px; gap: 9px; border-radius: 12px; }
+  .viewer-row-icon { width: 30px; height: 30px; border-radius: 9px; }
+  .viewer-room { padding: 12px; gap: 8px; border-radius: 12px; }
+  .viewer-tt-open { min-height: 44px; }
 }

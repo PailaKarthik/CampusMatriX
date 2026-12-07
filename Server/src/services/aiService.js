@@ -5,7 +5,7 @@
  */
 const axios = require('axios');
 
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-2.0-flash').trim();
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const CONTEXT_MAX_CHARS = Number(process.env.AI_CONTEXT_MAX_CHARS) > 0
   ? Number(process.env.AI_CONTEXT_MAX_CHARS)
@@ -91,7 +91,14 @@ async function askCampus({ snapshot, question }) {
     }
   }
   if (lastError) {
-    const apiMessage = lastError.response?.data?.error?.message;
+    const apiMessage = lastError.response?.data?.error?.message || '';
+    // Google sometimes answers 400 "User location is not supported for the API
+    // use." for a region-gated model — never leak that raw wording to students.
+    if (/location is not supported/i.test(apiMessage)) {
+      const err = new Error('The assistant is temporarily unavailable in this region — please try again in a moment');
+      err.status = 503;
+      throw err;
+    }
     const err = new Error(apiMessage || 'The assistant took too long — try a shorter question');
     err.status = lastError.response?.status === 400 ? 502 : 503;
     throw err;
