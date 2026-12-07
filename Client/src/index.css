@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;700&family=Outfit:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -9,22 +7,22 @@
    ============================================ */
 :root {
   /* Backgrounds */
-  --bg: #050d1a;
-  --panel: #0c1628;
-  --surface: #0f172a;
+  --bg: #0d1325;
+  --panel: #141d34;
+  --surface: #18243f;
 
   /* Borders */
-  --border: #1e293b;
-  --subtle: #334155;
+  --border: #334263;
+  --subtle: #50648c;
 
   /* Brand */
-  --blue: #2563eb;
-  --blue-dim: #1e3a5f;
+  --blue: #365bea;
+  --blue-dim: #26365c;
 
   /* Text */
-  --text: #e2e8f0;
-  --text-muted: #64748b;
-  --text-dim: #94a3b8;
+  --text: #f2f5ff;
+  --text-muted: #aebbd6;
+  --text-dim: #c5d1eb;
 }
 
 /* ============================================
@@ -39,7 +37,7 @@ html {
 }
 
 body {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--cm-ui);
   @apply bg-page text-primary;
   margin: 0;
   padding: 0;
@@ -49,7 +47,7 @@ body {
    TYPOGRAPHY
    ============================================ */
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Syne', sans-serif;
+  font-family: var(--cm-ui);
   @apply font-bold;
 }
 
@@ -61,7 +59,7 @@ h5 { @apply text-lg font-semibold; }
 h6 { @apply text-base font-semibold; }
 
 p {
-  font-family: 'DM Sans', sans-serif;
+  font-family: inherit;
   @apply text-base leading-relaxed;
 }
 
@@ -75,46 +73,46 @@ small {
 
 /* Backgrounds */
 .bg-page {
-  @apply bg-[#050d1a];
+  @apply bg-[#0d1325];
 }
 
 .bg-panel {
-  @apply bg-[#0c1628];
+  @apply bg-[#141d34];
 }
 
 .bg-surface {
-  @apply bg-[#0f172a];
+  @apply bg-[#18243f];
 }
 
 /* Borders */
 .border-divider {
-  @apply border-[#1e293b];
+  @apply border-[#334263];
 }
 
 .border-subtle {
-  @apply border-[#334155];
+  @apply border-[#50648c];
 }
 
 /* Text Colors */
 .text-primary {
-  @apply text-[#e2e8f0];
+  @apply text-[#f2f5ff];
 }
 
 .text-muted {
-  @apply text-[#64748b];
+  @apply text-[#aebbd6];
 }
 
 .text-dim {
-  @apply text-[#94a3b8];
+  @apply text-[#c5d1eb];
 }
 
 /* Interactive Elements */
 .bg-blue-primary {
-  @apply bg-[#2563eb];
+  @apply bg-[#365bea];
 }
 
 .bg-blue-dim {
-  @apply bg-[#1e3a5f];
+  @apply bg-[#26365c];
 }
 
 /* ============================================
@@ -158,10 +156,8 @@ small {
 
 /* Focus States */
 .focus-ring:focus {
-  outline: none;
-  ring: 2px;
-  ring-color: rgb(37, 99, 235);
-  ring-offset: 2px;
+  outline: 2px solid var(--cm-green);
+  outline-offset: 2px;
 }
 
 /* Transitions */

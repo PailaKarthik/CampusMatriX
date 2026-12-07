@@ -285,7 +285,7 @@ function EditorCanvas({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7" />
           </svg>
         </button>
-        <div className="px-2 py-1 text-xs text-text-muted font-mono">
+        <div className="px-2 py-1 text-xs text-text-muted tabular-nums">
           {Math.round(scale * 100)}%
         </div>
         <button
@@ -359,7 +359,7 @@ function EditorCanvas({
                 y={block.y + 4}
                 text={block.name}
                 fontSize={11}
-                fontFamily="dm-sans"
+                fontFamily="Outfit"
                 fontStyle="bold"
                 fill="#ffffff"
                 width={block.width - 8}
@@ -375,7 +375,7 @@ function EditorCanvas({
                 y={block.y + 18}
                 text={`[${block.type}]`}
                 fontSize={9}
-                fontFamily="dm-sans"
+                fontFamily="Outfit"
                 fill="#a0aec0"
                 width={block.width - 8}
                 align="center"

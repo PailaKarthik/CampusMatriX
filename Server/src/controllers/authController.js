@@ -1,349 +1,98 @@
-/**
- * Authentication Controller
- * Handles user and admin registration, login, and authentication
- */
-
 const UserModel = require('../models/userModel');
-const { config } = require('../config/env');
-const { generateToken } = require('../utils/generateToken');
+const SessionModel = require('../models/sessionModel');
+const { accountInput } = require('../utils/accountInput');
 const { hashPassword, comparePassword } = require('../utils/password');
 const { formatResponse } = require('../utils/responseFormatter');
 
-const respondWithError = (res, error, fallbackMessage) => {
-  const status = Number.isInteger(error?.status) ? error.status : 500;
-  return res.status(status).json(formatResponse(false, error?.message || fallbackMessage));
-};
+const profile = ({ id, email, name, college, role, creator_status }) => ({ id, email, name, college, role, creator_status });
 
-const isAllowedAdminEmail = (email) =>
-  config.ADMIN_EMAILS.map((item) => item.toLowerCase()).includes(String(email || '').toLowerCase());
+async function session(user) {
+  return { user: profile(user), token: await SessionModel.create(user) };
+}
 
-/**
- * POST /api/auth/register
- * Register a new student/user
- */
-const register = async (req, res) => {
+async function registerAccount(req, res, role) {
+  const { name, email, college, password } = accountInput(req.body, { requireUniversity: role === 'creator' });
   try {
-    const { email, password, name, college } = req.body;
-
-    // Validation
-    if (!email || !password || !name) {
-      return res.status(400).json(formatResponse(false, 'Email, password, and name are required'));
-    }
-
-    // Check if user exists
-    const existingUser = await UserModel.getByEmail(email);
-    if (existingUser) {
-      return res.status(409).json(formatResponse(false, 'User already exists with this email'));
-    }
-
-    // Hash password
-    const password_hash = await hashPassword(password);
-
-    // Create user
-    const userId = await UserModel.create({
-      name,
-      email,
-      college: college || null,
-      password_hash,
-    });
-
-    // Get created user
-    const user = await UserModel.getById(userId);
-
-    // Generate token
-    const token = generateToken({ 
-      userId: user.id, 
-      email: user.email,
-      role: 'student'
-    });
-
-    res.status(201).json(
-      formatResponse(true, 'User registered successfully', {
-        user: { 
-          id: user.id, 
-          email: user.email, 
-          name: user.name,
-          college: user.college 
-        },
-        token,
-      })
+    const user = await UserModel.create(
+      { name, email, college, password_hash: await hashPassword(password), role },
+      { actorId: req.account?.id }
     );
+    const data = role === 'creator' ? await session(user) : { user: profile(user) };
+    return res.status(201).json(formatResponse(true, 'Account created', data));
   } catch (error) {
-    console.error('Registration error:', error);
-    return respondWithError(res, error, 'Registration failed');
+    if (error.code === '23505') {
+      return res.status(409).json(formatResponse(false, 'An account already exists for this email'));
+    }
+    throw error;
   }
-};
+}
 
-/**
- * POST /api/auth/login
- * Login user/student
- */
-const login = async (req, res) => {
-  try {
-    console.log('🔐 [LOGIN] Request received')
-    const { email, password } = req.body;
-    console.log('🔐 [LOGIN] Email:', email)
+const register = (req, res) => registerAccount(req, res, 'creator');
+const registerAdmin = (req, res) => registerAccount(req, res, 'admin');
 
-    // Validation
-    if (!email || !password) {
-      return res.status(400).json(formatResponse(false, 'Email and password are required'));
-    }
-
-    // Find user
-    console.log('🔐 [LOGIN] Looking up user in database...')
-    const user = await UserModel.getByEmail(email);
-    if (!user) {
-      console.warn('🔐 [LOGIN] ❌ User not found:', email)
-      return res.status(401).json(formatResponse(false, 'Invalid email or password'));
-    }
-
-    console.log('🔐 [LOGIN] ✅ User found:', user.id)
-
-    // Verify password
-    console.log('🔐 [LOGIN] Verifying password...')
-    const isPasswordValid = await comparePassword(password, user.password_hash);
-    if (!isPasswordValid) {
-      console.warn('🔐 [LOGIN] ❌ Invalid password')
-      return res.status(401).json(formatResponse(false, 'Invalid email or password'));
-    }
-
-    console.log('🔐 [LOGIN] ✅ Password valid')
-
-    // Generate token
-    console.log('🔐 [LOGIN] Generating JWT token...')
-    const token = generateToken({ 
-      userId: user.id, 
-      email: user.email,
-      role: 'student'
-    });
-
-    console.log('🔐 [LOGIN] ✅ Login successful, sending token')
-    res.status(200).json(
-      formatResponse(true, 'Login successful', {
-        user: { 
-          id: user.id, 
-          email: user.email, 
-          name: user.name,
-          college: user.college 
-        },
-        token,
-      })
-    );
-  } catch (error) {
-    console.error('🔐 [LOGIN] ❌ Error:', error);
-    return respondWithError(res, error, 'Login failed');
+async function loginAccount(req, res, requiredRole) {
+  const { email, password } = req.body ?? {};
+  if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
+    return res.status(400).json(formatResponse(false, 'Email and password are required'));
   }
-};
-
-/**
- * POST /api/auth/register-admin
- * Register a new admin user
- * Requires existing admin authentication
- */
-const registerAdmin = async (req, res) => {
-  try {
-    const { email, password, name, college } = req.body;
-
-    // Validation
-    if (!email || !password || !name) {
-      return res.status(400).json(formatResponse(false, 'Email, password, and name are required'));
-    }
-
-    if (!isAllowedAdminEmail(email)) {
-      return res.status(403).json(formatResponse(false, 'Email is not authorized for admin access'));
-    }
-
-    // Check if user exists
-    const existingUser = await UserModel.getByEmail(email);
-    if (existingUser) {
-      return res.status(409).json(formatResponse(false, 'User already exists with this email'));
-    }
-
-    // Hash password
-    const password_hash = await hashPassword(password);
-
-    // Create admin user
-    const userId = await UserModel.create({
-      name,
-      email,
-      college: college || 'Admin',
-      password_hash,
-    });
-
-    // Get created user
-    const user = await UserModel.getById(userId);
-
-    // Generate token with admin role
-    const token = generateToken({ 
-      userId: user.id, 
-      email: user.email,
-      role: 'admin'
-    });
-
-    res.status(201).json(
-      formatResponse(true, 'Admin registered successfully', {
-        user: { 
-          id: user.id, 
-          email: user.email, 
-          name: user.name,
-          college: user.college,
-          role: 'admin'
-        },
-        token,
-      })
-    );
-  } catch (error) {
-    console.error('Admin registration error:', error);
-    return respondWithError(res, error, 'Admin registration failed');
+  const user = await UserModel.getByEmail(email.trim().toLowerCase());
+  if (!user || Buffer.byteLength(password) > 72 || !(await comparePassword(password, user.password_hash))) {
+    return res.status(401).json(formatResponse(false, 'Invalid email or password'));
   }
-};
-
-/**
- * POST /api/auth/login-admin
- * Login admin user
- */
-const loginAdmin = async (req, res) => {
-  try {
-    const { email, password } = req.body;
-
-    // Validation
-    if (!email || !password) {
-      return res.status(400).json(formatResponse(false, 'Email and password are required'));
-    }
-
-    if (config.ADMIN_EMAILS.length === 0) {
-      return res.status(403).json(formatResponse(false, 'Admin login is disabled'));
-    }
-
-    if (!isAllowedAdminEmail(email)) {
-      return res.status(403).json(formatResponse(false, 'Email is not authorized for admin access'));
-    }
-
-    // Find user
-    const user = await UserModel.getByEmail(email);
-    if (!user) {
-      return res.status(401).json(formatResponse(false, 'Invalid email or password'));
-    }
-
-    // Verify password
-    const isPasswordValid = await comparePassword(password, user.password_hash);
-    if (!isPasswordValid) {
-      return res.status(401).json(formatResponse(false, 'Invalid email or password'));
-    }
-
-    // Generate token with admin role
-    const token = generateToken({ 
-      userId: user.id, 
-      email: user.email,
-      role: 'admin'
-    });
-
-    res.status(200).json(
-      formatResponse(true, 'Admin login successful', {
-        user: { 
-          id: user.id, 
-          email: user.email, 
-          name: user.name,
-          college: user.college,
-          role: 'admin'
-        },
-        token,
-      })
-    );
-  } catch (error) {
-    console.error('Admin login error:', error);
-    return respondWithError(res, error, 'Admin login failed');
+  if (requiredRole && user.role !== requiredRole) {
+    return res.status(403).json(formatResponse(false, 'Administrator access required'));
   }
-};
+  return res.json(formatResponse(true, 'Signed in', await session(user)));
+}
 
-/**
- * GET /api/auth/profile
- * Get authenticated user's profile
- */
-const getProfile = async (req, res) => {
-  try {
-    const userId = req.user.userId;
+const login = (req, res) => loginAccount(req, res);
+const loginAdmin = (req, res) => loginAccount(req, res, 'admin');
+const getProfile = (req, res) => res.json(formatResponse(true, 'Profile retrieved', { user: profile(req.account) }));
 
-    // Get user
-    const user = await UserModel.getById(userId);
-    if (!user) {
-      return res.status(404).json(formatResponse(false, 'User not found'));
-    }
-
-    res.status(200).json(
-      formatResponse(true, 'Profile retrieved successfully', {
-        user: { 
-          id: user.id, 
-          email: user.email, 
-          name: user.name,
-          college: user.college,
-          role: req.user.role || 'student'
-        },
-      })
-    );
-  } catch (error) {
-    console.error('Get profile error:', error);
-    return respondWithError(res, error, 'Failed to retrieve profile');
+async function updateProfile(req, res) {
+  const { name, college } = req.body ?? {};
+  if ((name !== undefined && (typeof name !== 'string' || !name.trim() || name.trim().length > 255))
+      || (college !== undefined && (typeof college !== 'string' || college.trim().length > 255))) {
+    return res.status(400).json(formatResponse(false, 'Enter a valid name or university of up to 255 characters.'));
   }
-};
+  const updated = await UserModel.update(req.account.id, { name: name?.trim(), college: college?.trim() });
+  if (!updated) return res.status(400).json(formatResponse(false, 'Provide a name or university to update'));
+  const user = await UserModel.getById(req.account.id);
+  return res.json(formatResponse(true, 'Profile updated', { user: profile(user) }));
+}
 
-/**
- * PUT /api/auth/profile
- * Update authenticated user's profile
- */
-const updateProfile = async (req, res) => {
-  try {
-    const userId = req.user.userId;
-    const { name, college } = req.body;
-
-    // Update user
-    const updated = await UserModel.update(userId, {
-      name,
-      college,
-    });
-
-    if (!updated) {
-      return res.status(400).json(formatResponse(false, 'Failed to update profile'));
-    }
-
-    // Get updated user
-    const user = await UserModel.getById(userId);
-
-    res.status(200).json(
-      formatResponse(true, 'Profile updated successfully', {
-        user: { 
-          id: user.id, 
-          email: user.email, 
-          name: user.name,
-          college: user.college,
-          role: req.user.role || 'student'
-        },
-      })
-    );
-  } catch (error) {
-    console.error('Update profile error:', error);
-    return respondWithError(res, error, 'Failed to update profile');
+async function requestCreator(req, res) {
+  const college = typeof req.body?.college === 'string' ? req.body.college.trim() : '';
+  if (!college || college.length > 255) {
+    return res.status(400).json(formatResponse(false, 'Enter your university name'));
   }
-};
+  const account = await UserModel.requestCreator(req.account.id, college);
+  if (!account) return res.status(409).json(formatResponse(false, 'This account cannot submit another creator request right now.'));
+  return res.json(formatResponse(true, 'Creator access requested', { user: profile(account) }));
+}
 
-/**
- * POST /api/auth/logout
- * Logout user (client-side handling of token)
- */
-const logout = async (req, res) => {
-  try {
-    res.status(200).json(formatResponse(true, 'Logout successful'));
-  } catch (error) {
-    return respondWithError(res, error, 'Logout failed');
+async function pendingCreators(req, res) {
+  return res.json(formatResponse(true, 'Creator requests', await UserModel.listPendingCreators()));
+}
+
+async function approvedCreators(req, res) {
+  return res.json(formatResponse(true, 'Approved creators', await UserModel.listApprovedCreators()));
+}
+
+async function reviewCreator(req, res) {
+  const id = Number(req.params.id);
+  const { approved } = req.body ?? {};
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647 || typeof approved !== 'boolean') {
+    return res.status(400).json(formatResponse(false, 'A user ID and approval decision are required'));
   }
-};
+  const changed = await UserModel.reviewCreator(id, approved, req.account.id);
+  if (!changed) return res.status(409).json(formatResponse(false, 'This account has no pending creator request'));
+  return res.json(formatResponse(true, approved ? 'Creator approved' : 'Creator request declined'));
+}
 
-module.exports = {
-  register,
-  login,
-  registerAdmin,
-  loginAdmin,
-  getProfile,
-  updateProfile,
-  logout,
-};
+async function logout(req, res) {
+  await SessionModel.revoke(req.sessionId);
+  return res.json(formatResponse(true, 'Signed out'));
+}
+
+module.exports = { register, login, registerAdmin, loginAdmin, getProfile, updateProfile, requestCreator, pendingCreators, approvedCreators, reviewCreator, logout };

@@ -5,10 +5,10 @@
 
 const FloorModel = require('../models/floorModel');
 const BlockModel = require('../models/blockModel');
-const ProjectModel = require('../models/projectModel');
 const { formatResponse } = require('../utils/responseFormatter');
 
 const respondWithError = (res, error, fallbackMessage) => {
+  if (error.code === '23505') return res.status(409).json(formatResponse(false, 'This building already has that floor'));
   const status = Number.isInteger(error?.status) ? error.status : 500;
   return res.status(status).json(formatResponse(false, error?.message || fallbackMessage));
 };
@@ -38,14 +38,13 @@ const createFloor = async (req, res) => {
   }
 
   try {
-    // Verify block exists and user owns the project
-    const block = await BlockModel.getById(block_id);
-    if (!block) {
+    // Verify block exists and user owns the project — one query.
+    const scope = await BlockModel.getScope(block_id);
+    if (!scope) {
       return res.status(404).json(formatResponse(false, 'Block not found'));
     }
 
-    const project = await ProjectModel.getById(block.project_id);
-    if (project.owner_id !== req.user.userId) {
+    if (scope.owner_id !== req.user.userId) {
       return res.status(403).json(formatResponse(false, 'Unauthorized to create floor in this block'));
     }
 
@@ -84,14 +83,13 @@ const getBlockFloors = async (req, res) => {
   }
 
   try {
-    // Verify block exists and user owns the project
-    const block = await BlockModel.getById(block_id);
-    if (!block) {
+    // Verify block exists and user owns the project — one query.
+    const scope = await BlockModel.getScope(block_id);
+    if (!scope) {
       return res.status(404).json(formatResponse(false, 'Block not found'));
     }
 
-    const project = await ProjectModel.getById(block.project_id);
-    if (project.owner_id !== req.user.userId) {
+    if (scope.owner_id !== req.user.userId) {
       return res.status(403).json(formatResponse(false, 'Unauthorized to access this block'));
     }
 
@@ -103,9 +101,10 @@ const getBlockFloors = async (req, res) => {
       floor_number: f.floor_number,
     }));
 
-    res.status(200).json(
-      formatResponse(true, 'Floors retrieved successfully', formattedFloors)
-    );
+    res.status(200).json({
+      ...formatResponse(true, 'Floors retrieved successfully', formattedFloors),
+      building: { name: scope.name, projectId: scope.project_id },
+    });
   } catch (error) {
     console.error('Get block floors error:', error);
     return respondWithError(res, error, 'Failed to retrieve floors');
@@ -137,15 +136,13 @@ const updateFloor = async (req, res) => {
   }
 
   try {
-    // Verify floor exists and user owns the project
-    const floor = await FloorModel.getById(id);
-    if (!floor) {
+    // Verify floor exists and user owns the project — one query.
+    const scope = await FloorModel.getScope(id);
+    if (!scope) {
       return res.status(404).json(formatResponse(false, 'Floor not found'));
     }
 
-    const block = await BlockModel.getById(floor.block_id);
-    const project = await ProjectModel.getById(block.project_id);
-    if (project.owner_id !== req.user.userId) {
+    if (scope.owner_id !== req.user.userId) {
       return res.status(403).json(formatResponse(false, 'Unauthorized to modify this floor'));
     }
 
@@ -184,15 +181,13 @@ const deleteFloor = async (req, res) => {
   }
 
   try {
-    // Verify floor exists and user owns the project
-    const floor = await FloorModel.getById(id);
-    if (!floor) {
+    // Verify floor exists and user owns the project — one query.
+    const scope = await FloorModel.getScope(id);
+    if (!scope) {
       return res.status(404).json(formatResponse(false, 'Floor not found'));
     }
 
-    const block = await BlockModel.getById(floor.block_id);
-    const project = await ProjectModel.getById(block.project_id);
-    if (project.owner_id !== req.user.userId) {
+    if (scope.owner_id !== req.user.userId) {
       return res.status(403).json(formatResponse(false, 'Unauthorized to delete this floor'));
     }
 
@@ -205,9 +200,57 @@ const deleteFloor = async (req, res) => {
   }
 };
 
+const formatRoom = (r) => ({
+  id: r.id,
+  floor_id: r.floor_id,
+  name: r.name,
+  room_type: r.room_type,
+  branch: r.branch,
+  time_table: r.time_table,
+  position: { x: r.x, y: r.y },
+  dimensions: { width: r.width, height: r.height },
+  rotation: Number(r.rotation ?? 0),
+  color: r.color || null,
+  capacity: r.capacity,
+  coordinates: { latitude: r.latitude, longitude: r.longitude },
+  created_at: r.created_at,
+});
+
+/**
+ * POST /api/floors/:id/duplicate
+ * Copy a floor with all of its rooms in one transaction.
+ * @access Private - JWT required, project owner only
+ */
+const duplicateFloor = async (req, res) => {
+  const { id } = req.params;
+  const { floor_number } = req.body;
+
+  if (!Number.isInteger(Number(id))) {
+    return res.status(400).json(formatResponse(false, 'Invalid floor ID'));
+  }
+  if (floor_number !== undefined && !Number.isInteger(floor_number)) {
+    return res.status(400).json(formatResponse(false, 'Floor number must be an integer'));
+  }
+
+  try {
+    const { floor, rooms } = await FloorModel.duplicate(id, { floor_number }, req.user.userId);
+    res.status(201).json(
+      formatResponse(true, 'Floor duplicated successfully', {
+        floor: { id: floor.id, block_id: floor.block_id, floor_number: floor.floor_number },
+        rooms: rooms.map(formatRoom),
+        counts: { rooms: rooms.length },
+      })
+    );
+  } catch (error) {
+    console.error('Duplicate floor error:', error);
+    return respondWithError(res, error, 'Failed to duplicate floor');
+  }
+};
+
 module.exports = {
   createFloor,
   getBlockFloors,
   updateFloor,
   deleteFloor,
+  duplicateFloor,
 };

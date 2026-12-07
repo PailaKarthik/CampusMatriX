@@ -9,19 +9,19 @@ const { authenticate, adminOnly } = require('../middleware/authMiddleware');
 const { asyncHandler } = require('../middleware/errorHandler');
 
 // ============================================================================
-// STUDENT/USER ROUTES
+// ACCOUNT AND CREATOR REQUEST ROUTES
 // ============================================================================
 
 /**
  * @route   POST /api/auth/register
- * @desc    Register a new user/student
+ * @desc    Register a creator account and request approval
  * @access  Public
  */
 router.post('/register', asyncHandler(authController.register));
 
 /**
  * @route   POST /api/auth/login
- * @desc    Login user/student
+ * @desc    Sign in with an existing account
  * @access  Public
  */
 router.post('/login', asyncHandler(authController.login));
@@ -46,6 +46,10 @@ router.put('/profile', authenticate, asyncHandler(authController.updateProfile))
  * @access  Private
  */
 router.post('/logout', authenticate, asyncHandler(authController.logout));
+router.post('/creator-request', authenticate, asyncHandler(authController.requestCreator));
+router.get('/creator-requests', authenticate, adminOnly, asyncHandler(authController.pendingCreators));
+router.get('/approved-creators', authenticate, adminOnly, asyncHandler(authController.approvedCreators));
+router.patch('/creator-requests/:id', authenticate, adminOnly, asyncHandler(authController.reviewCreator));
 
 // ============================================================================
 // ADMIN ROUTES

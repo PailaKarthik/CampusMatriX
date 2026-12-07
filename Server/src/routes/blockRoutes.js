@@ -41,4 +41,12 @@ router.put('/:id', authenticate, asyncHandler(blockController.updateBlock));
  */
 router.delete('/:id', authenticate, asyncHandler(blockController.deleteBlock));
 
+/**
+ * @route   POST /api/blocks/:id/duplicate
+ * @desc    Deep-copy a block with all of its floors and rooms in one transaction
+ * @param   id - Block ID
+ * @access  Private - JWT required, project owner only
+ */
+router.post('/:id/duplicate', authenticate, asyncHandler(blockController.duplicateBlock));
+
 module.exports = router;

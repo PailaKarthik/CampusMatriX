@@ -1,252 +1,139 @@
-/**
- * Create Project Modal
- * 
- * Modal dialog for creating new projects with form validation.
- * Integrates with projectApi to POST /projects and updates Redux store.
- */
-
-import React, { useState } from 'react'
-import { useDispatch } from 'react-redux'
-import { addProject } from '@/features/project/projectSlice'
+import { useRef, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { projectApi } from '@/api'
-import { Input, PrimaryButton, GhostButton } from '@/components/ui'
+import { canvasFromBounds } from '@/utils/campusSetup'
+import Dialog from './Dialog'
+import SatellitePicker from '@/components/editor/SatellitePicker'
+import './CreateCampus.css'
 
-function CreateProjectModal({ isOpen, onClose, onSuccess }) {
-  const dispatch = useDispatch()
-  const [formData, setFormData] = useState({
-    title: '',
-    canvas_width: 800,
-    canvas_height: 600,
-  })
-  const [errors, setErrors] = useState({})
-  const [loading, setLoading] = useState(false)
-  const [submitError, setSubmitError] = useState('')
+export default function CreateProjectModal({ isOpen, onClose, onSuccess }) {
+  const university = useSelector((state) => state.auth.user?.college) || ''
+  const [draft, setDraft] = useState({ title: '', university })
+  const [bounds, setBounds] = useState({ top_left_lat: '', top_left_lng: '', bottom_right_lat: '', bottom_right_lng: '' })
+  const [bearing, setBearing] = useState(0)
+  const [step, setStep] = useState(1)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submitting = useRef(false)
 
-  const validateForm = () => {
-    const newErrors = {}
-    
-    if (!formData.title.trim()) {
-      newErrors.title = 'Project title is required'
-    } else if (formData.title.trim().length < 3) {
-      newErrors.title = 'Project title must be at least 3 characters'
-    }
-    
-    const width = parseInt(formData.canvas_width)
-    const height = parseInt(formData.canvas_height)
-    
-    if (isNaN(width) || width < 400 || width > 4000) {
-      newErrors.canvas_width = 'Width must be between 400 and 4000'
-    }
-    
-    if (isNaN(height) || height < 300 || height > 3000) {
-      newErrors.canvas_height = 'Height must be between 300 and 3000'
-    }
-    
-    return newErrors
+  function change({ target }) {
+    setDraft((current) => ({ ...current, [target.name]: target.value }))
+    setError('')
   }
 
-  const handleChange = (e) => {
-    const { name, value } = e.target
-    setFormData(prev => ({ ...prev, [name]: value }))
-    
-    // Clear error for this field as user starts typing
-    if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: '' }))
-    }
-    
-    // Clear submit error
-    if (submitError) {
-      setSubmitError('')
-    }
+  function applyBounds(next) {
+    setBounds(next)
+    setError('')
   }
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    
-    const newErrors = validateForm()
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors)
+  const namesReady = draft.title.trim() !== '' && draft.university.trim() !== ''
+  const tlSet = bounds.top_left_lat !== '' && bounds.top_left_lat != null
+  const brSet = bounds.bottom_right_lat !== '' && bounds.bottom_right_lat != null
+  const boundsReady = tlSet && brSet
+  const canCreate = namesReady && boundsReady && !busy
+
+  async function submit(event) {
+    event?.preventDefault()
+    if (submitting.current) return
+    const title = draft.title.trim()
+    const universityName = draft.university.trim()
+    if (!namesReady) {
+      setError('Add a campus name and university to continue.')
+      setStep(1)
       return
     }
-    
-    setLoading(true)
-    setSubmitError('')
-    
+    if (!boundsReady) {
+      setError('Frame your campus on the map — mark both corners.')
+      setStep(2)
+      return
+    }
+    submitting.current = true
+    setBusy(true)
+    setError('')
     try {
-      const projectData = {
-        title: formData.title.trim(),
-        canvas_width: parseInt(formData.canvas_width),
-        canvas_height: parseInt(formData.canvas_height),
+      const sized = canvasFromBounds(bounds)
+      const result = await projectApi.createProject({
+        title,
+        university: universityName,
+        canvas_width: Number(sized.canvas_width) || 960,
+        canvas_height: Number(sized.canvas_height) || 720,
+        orientation_deg: Math.round((((Number(bearing) || 0) % 360) + 360) % 360),
+        ...bounds,
+      })
+      if (!result.success || !result.data?.id) {
+        setError(result.error || 'Could not create this campus. Try again.')
+        return
       }
-      
-      const response = await projectApi.createProject(projectData)
-      
-      if (response.success) {
-        // Add to Redux store
-        dispatch(addProject(response.data))
-        
-        // Reset form
-        setFormData({
-          title: '',
-          canvas_width: 800,
-          canvas_height: 600,
-        })
-        setErrors({})
-        
-        // Close modal and call success callback
-        if (onSuccess) {
-          onSuccess(response.data)
-        }
-        onClose()
-      } else {
-        setSubmitError(response.error || 'Failed to create project')
-      }
-    } catch (error) {
-      setSubmitError('Error creating project: ' + error.message)
-      console.error('Create project error:', error)
+      onSuccess(result.data)
+      onClose()
     } finally {
-      setLoading(false)
+      submitting.current = false
+      setBusy(false)
     }
   }
 
   if (!isOpen) return null
 
   return (
-    <>
-      {/* Modal Backdrop */}
-      <div 
-        className="fixed inset-0 bg-black/60 z-40 transition-opacity"
-        onClick={onClose}
-      />
-      
-      {/* Modal */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div 
-          className="bg-panel border border-border rounded-xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Header */}
-          <div className="sticky top-0 bg-panel border-b border-border px-6 py-4 flex justify-between items-center">
-            <h2 className="text-xl font-bold text-primary">Create New Project</h2>
-            <button
-              onClick={onClose}
-              className="text-text-muted hover:text-primary transition text-2xl leading-none"
-            >
-              ×
-            </button>
-          </div>
-          
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="p-6 space-y-4">
-            {/* Submit Error */}
-            {submitError && (
-              <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
-                <p className="text-red-400 text-sm">{submitError}</p>
-              </div>
-            )}
-            
-            {/* Project Title */}
-            <Input
-              label="Project Title"
-              name="title"
-              placeholder="e.g., Campus Map - Building A"
-              value={formData.title}
-              onChange={handleChange}
-              error={errors.title}
-              disabled={loading}
-              required
-            />
-            
-            {/* Canvas Dimensions */}
-            <div className="grid grid-cols-2 gap-3">
-              <Input
-                label="Canvas Width (px)"
-                name="canvas_width"
-                type="number"
-                value={formData.canvas_width}
-                onChange={handleChange}
-                error={errors.canvas_width}
-                disabled={loading}
-                min="400"
-                max="4000"
-              />
-              <Input
-                label="Canvas Height (px)"
-                name="canvas_height"
-                type="number"
-                value={formData.canvas_height}
-                onChange={handleChange}
-                error={errors.canvas_height}
-                disabled={loading}
-                min="300"
-                max="3000"
-              />
-            </div>
-            
-            {/* Dimension Presets */}
-            <div className="space-y-2">
-              <p className="text-xs text-text-muted font-medium">Quick Presets:</p>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { label: 'Small', w: 600, h: 400 },
-                  { label: 'Medium', w: 800, h: 600 },
-                  { label: 'Large', w: 1200, h: 800 },
-                ].map(preset => (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => {
-                      setFormData(prev => ({
-                        ...prev,
-                        canvas_width: preset.w,
-                        canvas_height: preset.h,
-                      }))
-                      if (errors.canvas_width || errors.canvas_height) {
-                        setErrors(prev => ({
-                          ...prev,
-                          canvas_width: '',
-                          canvas_height: '',
-                        }))
-                      }
-                    }}
-                    disabled={loading}
-                    className="px-3 py-2 text-xs bg-surface border border-border rounded hover:border-blue-primary hover:bg-blue-primary/10 text-text-muted hover:text-primary transition disabled:opacity-50"
-                  >
-                    {preset.label}
-                    <span className="block text-xs text-text-dim">
-                      {preset.w}×{preset.h}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            
-            {/* Actions */}
-            <div className="flex gap-3 pt-4">
-              <GhostButton
-                onClick={onClose}
-                disabled={loading}
-                full
-              >
-                Cancel
-              </GhostButton>
-              <PrimaryButton
-                type="submit"
-                loading={loading}
-                full
-              >
-                Create Project
-              </PrimaryButton>
-            </div>
-            
-            <p className="text-xs text-text-muted text-center">
-              Project created with default empty canvas. Edit blocks after creation.
-            </p>
-          </form>
+    <Dialog title="Create campus" onClose={onClose} busy={busy} className="nc-dialog">
+      <div className="nc">
+        <div className="nc-stepper" aria-label="Progress">
+          <button type="button" className={`nc-step${step === 1 ? ' is-active' : ''}${namesReady ? ' is-done' : ''}`} onClick={() => setStep(1)}>
+            <span className="nc-step-num">{namesReady ? '✓' : '1'}</span>
+            <span className="nc-step-label">Details</span>
+          </button>
+          <span className="nc-step-line" data-done={namesReady} />
+          <button type="button" className={`nc-step${step === 2 ? ' is-active' : ''}${boundsReady ? ' is-done' : ''}`} onClick={() => namesReady && setStep(2)} disabled={!namesReady}>
+            <span className="nc-step-num">{boundsReady ? '✓' : '2'}</span>
+            <span className="nc-step-label">Location</span>
+          </button>
         </div>
+
+        {error && <p role="alert" className="nc-error">{error}</p>}
+
+        {step === 1 ? (
+          <form className="nc-body" onSubmit={(e) => { e.preventDefault(); if (namesReady) setStep(2); else setError('Add a campus name and university to continue.') }}>
+            <div className="nc-field">
+              <label htmlFor="nc-title">Campus name</label>
+              <input id="nc-title" name="title" value={draft.title} onChange={change} placeholder="Main Campus" maxLength={255} disabled={busy} autoFocus />
+            </div>
+            <div className="nc-field">
+              <label htmlFor="nc-uni">University</label>
+              <input id="nc-uni" name="university" value={draft.university} onChange={change} placeholder="Anna University" maxLength={255} disabled={busy} />
+            </div>
+            <div className="nc-footer">
+              <button type="button" className="nc-btn nc-btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
+              <button type="submit" className="nc-btn nc-btn-primary" disabled={!namesReady || busy}>
+                Continue <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form className="nc-body" onSubmit={submit}>
+            <div className="nc-map-intro">
+              <div>
+                <h3>Frame your campus</h3>
+                <p>Search your campus, then mark the <strong>top-left</strong> and <strong>bottom-right</strong> corners.</p>
+              </div>
+              <button type="button" className="nc-link" disabled={busy} onClick={() => setStep(1)}>← Edit details</button>
+            </div>
+
+            <SatellitePicker value={bounds} onChange={applyBounds} disabled={busy} initialBearing={bearing} onBearingChange={setBearing} />
+
+            <div className="nc-footer">
+              <span className="nc-status" data-ready={boundsReady}>
+                {boundsReady ? `Square ready · ${Math.round((((Number(bearing) || 0) % 360) + 360) % 360)}°` : 'Mark both corners to create.'}
+              </span>
+              <div className="nc-footer-actions">
+                <button type="button" className="nc-btn nc-btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
+                <button type="submit" className="nc-btn nc-btn-primary" disabled={!canCreate}>
+                  {busy ? 'Creating…' : 'Create campus'}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
       </div>
-    </>
+    </Dialog>
   )
 }
-
-export default CreateProjectModal

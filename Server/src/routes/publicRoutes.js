@@ -6,9 +6,13 @@
 const express = require('express');
 const router = express.Router();
 const publicController = require('../controllers/publicController');
+const analyticsController = require('../controllers/analyticsController');
 const { config } = require('../config/env');
 const { formatResponse } = require('../utils/responseFormatter');
 const { asyncHandler } = require('../middleware/errorHandler');
+
+router.get('/campuses', asyncHandler(publicController.listCampuses));
+router.post('/:token/views', asyncHandler(analyticsController.recordView));
 
 /**
  * @route   GET /api/public/health

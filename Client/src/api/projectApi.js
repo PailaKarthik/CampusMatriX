@@ -9,19 +9,17 @@ const projectApi = {
    * Get all projects for authenticated user
    * @returns {Promise} { success, data: [ projects ], message }
    */
-  getAllProjects: async () => {
+  getAllProjects: async (signal) => {
     try {
-      console.log('📦 Fetching projects...')
-      const response = await axiosClient.get('/projects')
-      console.log('✅ Projects response:', response.data)
+      const { data } = await axiosClient.get('/projects', { signal })
+      if (!Array.isArray(data?.data)) throw new Error('The campus service returned an unexpected projects response.')
       
       return {
-        success: response.data.success,
-        data: response.data.data || response.data,
-        message: response.data.message,
+        success: data.success,
+        data: data.data,
+        message: data.message,
       }
     } catch (error) {
-      console.error('❌ Get projects error:', error.response?.data || error.message)
       return {
         success: false,
         error: error.response?.data?.message || error.message,
@@ -75,7 +73,8 @@ const projectApi = {
           width: b.dimensions?.width ?? b.width ?? 100,
           height: b.dimensions?.height ?? b.height ?? 100,
           rotation: b.rotation ?? 0,
-          color: b.color || '#3b82f6',
+          curve: b.curve ?? 0,
+          color: b.color || null,
           opacity: b.opacity ?? 1,
           zIndex: b.zIndex ?? 0,
           properties: b.properties || {},
@@ -99,15 +98,10 @@ const projectApi = {
    */
   createProject: async (projectData) => {
     try {
-      // Normalize field names to snake_case for backend
       const normalized = {
-        title: projectData.title,
+        ...projectData,
         canvas_width: projectData.canvas_width || projectData.canvasWidth,
         canvas_height: projectData.canvas_height || projectData.canvasHeight,
-        ...(projectData.top_left_lat && { top_left_lat: projectData.top_left_lat }),
-        ...(projectData.top_left_lng && { top_left_lng: projectData.top_left_lng }),
-        ...(projectData.bottom_right_lat && { bottom_right_lat: projectData.bottom_right_lat }),
-        ...(projectData.bottom_right_lng && { bottom_right_lng: projectData.bottom_right_lng }),
       }
       
       const response = await axiosClient.post('/projects', normalized)
@@ -189,6 +183,9 @@ const projectApi = {
         y: b.position?.y ?? b.y ?? 0,
         width: b.dimensions?.width ?? b.width ?? 100,
         height: b.dimensions?.height ?? b.height ?? 100,
+        rotation: b.rotation ?? 0,
+        curve: b.curve ?? 0,
+        color: b.color || null,
       }))
 
       return {
@@ -198,6 +195,7 @@ const projectApi = {
           title: payload.title,
           canvas_width: payload.canvas_width,
           canvas_height: payload.canvas_height,
+          orientation_deg: Number(payload.orientation_deg ?? 0),
           bounds: payload.bounds,
           blocks: normalizedBlocks,
         },

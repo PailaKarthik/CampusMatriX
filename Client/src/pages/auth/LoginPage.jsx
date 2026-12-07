@@ -1,147 +1,50 @@
-/**
- * Login Page
- * 
- * Authentication page for user login.
- * Connects to POST /auth/login API endpoint.
- */
-
-import React, { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch } from 'react-redux'
-import { setUser, setToken } from '@/features/auth/authSlice'
+import { setSession } from '@/features/auth/authSlice'
 import authApi from '@/api/authApi'
+import CreatorAuthLayout from './CreatorAuthLayout'
 
-function LoginPage() {
+export default function LoginPage() {
   const navigate = useNavigate()
   const dispatch = useDispatch()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
+  async function submit(event) {
+    event.preventDefault()
+    if (loading) return
+    const fields = new FormData(event.currentTarget)
     setError('')
     setLoading(true)
-
-    try {
-      console.log('🔐 Attempting login with:', { email })
-      const response = await authApi.login({ email, password })
-      
-      console.log('📝 API Response:', response)
-
-      if (response.success && response.data) {
-        console.log('✅ Login successful, dispatching to Redux...')
-        
-        // Dispatch Redux actions
-        dispatch(setUser(response.data.user))
-        dispatch(setToken(response.data.token))
-        
-        // Store in localStorage
-        localStorage.setItem('token', response.data.token)
-        localStorage.setItem('user', JSON.stringify(response.data.user))
-        
-        console.log('✅ Redux & localStorage updated')
-        console.log('🚀 Navigating to dashboard...')
-        
-        // Use replace to prevent back button returning to login
-        setTimeout(() => {
-          navigate('/admin/dashboard', { replace: true })
-        }, 300)
-      } else {
-        const errorMsg = response.error || response.message || 'Login failed'
-        console.error('❌ Login failed:', errorMsg)
-        setError(errorMsg)
-      }
-    } catch (err) {
-      console.error('❌ Login error:', err)
-      setError(err.message || 'An unexpected error occurred')
-    } finally {
-      setLoading(false)
+    const result = await authApi.login({ email: fields.get('email'), password: fields.get('password') })
+    setLoading(false)
+    if (result.success && result.data?.token) {
+      dispatch(setSession(result.data))
+      navigate(result.data.user?.role === 'admin' ? '/admin/analytics' : '/creator/projects', { replace: true })
+    } else {
+      setError(result.error || result.message || 'Could not sign in. Please try again.')
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 px-4">
-      {/* Login Card */}
-      <div className="w-full max-w-md bg-gray-800 rounded-lg shadow-xl border border-gray-700 p-8">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-white mb-2">Campus Matrix</h1>
-          <p className="text-gray-400">Sign in to your account</p>
-        </div>
-
-        {/* Error Message */}
-        {error && (
-          <div className="mb-6 p-4 bg-red-900/20 border border-red-700 rounded-lg">
-            <p className="text-red-300 text-sm">{error}</p>
-          </div>
-        )}
-
-        {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Email Field */}
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-2">
-              Email Address
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="user@example.com"
-              required
-              className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
-            />
-          </div>
-
-          {/* Password Field */}
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-300 mb-2">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
-            />
-          </div>
-
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white font-medium rounded-lg transition duration-200 mt-6"
-          >
-            {loading ? 'Signing in...' : 'Sign In'}
+    <CreatorAuthLayout>
+      <div className="cm-auth-card">
+        <header><p className="cm-auth-kicker">Welcome back</p><h1>Sign <span>in.</span></h1><p className="cm-auth-sub">Open your Campus Matrix workspace.</p></header>
+        {error && <p className="cm-notice" role="alert">{error}</p>}
+        <form onSubmit={submit} className="cm-auth-form">
+          <label>Email address
+            <input className="cm-input" name="email" type="email" autoComplete="email" placeholder="you@university.edu" required />
+          </label>
+          <label>Password
+            <input className="cm-input" name="password" type="password" autoComplete="current-password" required />
+          </label>
+          <button className="cm-button cm-button-primary" type="submit" disabled={loading}>
+            {loading && <span className="cm-spinner" />}{loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
-
-        {/* Divider */}
-        <div className="my-6 flex items-center">
-          <div className="flex-1 border-t border-gray-600" />
-          <span className="px-3 text-gray-500 text-sm">or</span>
-          <div className="flex-1 border-t border-gray-600" />
-        </div>
-
-        {/* Register Link */}
-        <div className="text-center">
-          <p className="text-gray-400 text-sm">
-            Don't have an account?{' '}
-            <Link to="/register" className="text-blue-400 hover:text-blue-300 font-medium">
-              Create one
-            </Link>
-          </p>
-        </div>
-
+        <p className="cm-auth-footer">New to the workspace? <Link className="cm-link" to="/register">Request creator access</Link></p>
       </div>
-    </div>
+    </CreatorAuthLayout>
   )
 }
-
-export default LoginPage

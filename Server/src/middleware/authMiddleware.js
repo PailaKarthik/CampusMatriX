@@ -1,105 +1,57 @@
-/**
- * Authentication Middleware
- * Verifies JWT token and attaches user info to request
- */
-
 const { verifyToken } = require('../utils/generateToken');
 const { formatResponse } = require('../utils/responseFormatter');
+const SessionModel = require('../models/sessionModel');
 
-/**
- * Verify JWT token from Authorization header
- */
-const authenticate = (req, res, next) => {
-  try {
-    console.log('\n🔐 ══════════════════════════════════════')
-    console.log('🔐 [AUTH] Authenticating request')
-    console.log('🔐 [AUTH] URL:', req.originalUrl)
-    console.log('🔐 [AUTH] Method:', req.method)
-    console.log('🔐 [AUTH] All headers keys:', Object.keys(req.headers))
-    
-    const authHeader = req.headers.authorization;
-    console.log('🔐 [AUTH] Authorization header value:', authHeader)
-
-    if (!authHeader) {
-      console.warn('🔐 [AUTH] ❌ Authorization header is missing')
-      return res
-        .status(401)
-        .json(formatResponse(false, 'Missing authorization header'));
-    }
-
-    if (!authHeader.startsWith('Bearer ')) {
-      console.warn('🔐 [AUTH] ❌ Authorization header does not start with Bearer')
-      console.log('🔐 [AUTH] Header starts with:', authHeader.substring(0, 20))
-      return res
-        .status(401)
-        .json(formatResponse(false, 'Invalid authorization header format'));
-    }
-
-    const token = authHeader.substring(7); // Remove 'Bearer ' prefix
-    console.log('🔐 [AUTH] Token extracted (first 30 chars):', token.substring(0, 30) + '...')
-    
-    try {
-      const decoded = verifyToken(token);
-      console.log('🔐 [AUTH] ✅ Token verified successfully')
-      console.log('🔐 [AUTH] Decoded user:', decoded)
-      console.log('🔐 ══════════════════════════════════════\n')
-
-      req.user = decoded;
-      next();
-    } catch (tokenError) {
-      console.error('🔐 [AUTH] ❌ Token verification failed:', tokenError.message)
-      console.log('🔐 ══════════════════════════════════════\n')
-      return res.status(401).json(formatResponse(false, 'Invalid or expired token'));
-    }
-  } catch (error) {
-    console.error('🔐 [AUTH] ❌ Authentication error:', error)
-    console.log('🔐 ══════════════════════════════════════\n')
-    return res.status(401).json(formatResponse(false, 'Authentication error'));
+async function authenticate(req, res, next) {
+  if (req.account) return next();
+  const header = req.get('authorization') || '';
+  if (!header.startsWith('Bearer ')) {
+    return res.status(401).json(formatResponse(false, 'Sign in to continue'));
   }
-};
-
-/**
- * Optional authentication - doesn't fail if no token
- */
-const optionalAuth = (req, res, next) => {
+  let decoded;
   try {
-    const authHeader = req.headers.authorization;
-
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.substring(7);
-      const decoded = verifyToken(token);
-      req.user = decoded;
+    decoded = verifyToken(header.slice(7));
+    if (!Number.isInteger(decoded?.userId) || decoded.userId < 1 || decoded.userId > 2147483647
+      || typeof decoded.sessionId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(decoded.sessionId)) {
+      throw new Error('Invalid session claims');
     }
-
-    next();
-  } catch (error) {
-    // Continue without authentication
-    next();
+  } catch {
+    return res.status(401).json(formatResponse(false, 'Invalid or expired session'));
   }
-};
-
-/**
- * Admin-only route guard
- * Requires authentication + admin role
- */
-const adminOnly = (req, res, next) => {
   try {
-    if (!req.user) {
-      return res.status(401).json(formatResponse(false, 'Authentication required'));
-    }
-
-    if (req.user.role !== 'admin') {
-      return res.status(403).json(formatResponse(false, 'Admin access required'));
-    }
-
-    next();
+    const account = await SessionModel.findAccount(decoded.sessionId, decoded.userId);
+    if (!account) return res.status(401).json(formatResponse(false, 'Invalid or expired session'));
+    req.account = account;
+    req.sessionId = decoded.sessionId;
+    req.user = { userId: account.id, email: account.email, role: account.role, creator_status: account.creator_status };
+    return next();
   } catch (error) {
-    return res.status(500).json(formatResponse(false, 'authorization error'));
+    return next(error);
   }
-};
+}
 
-module.exports = {
-  authenticate,
-  optionalAuth,
-  adminOnly,
-};
+function adminOnly(req, res, next) {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json(formatResponse(false, 'Administrator access required'));
+  }
+  return next();
+}
+
+function hasCreatorAccess(user) {
+  return user?.role === 'creator' && user.creator_status === 'approved';
+}
+
+function creatorOnly(req, res, next) {
+  if (req.user?.role !== 'creator') return res.status(403).json(formatResponse(false, 'Creator access required'));
+  if (!hasCreatorAccess(req.user)) {
+    return res.status(403).json(formatResponse(false, 'An administrator must approve creator access'));
+  }
+  return next();
+}
+
+function optionalAuth(req, res, next) {
+  if (!req.get('authorization')) return next();
+  return authenticate(req, res, next);
+}
+
+module.exports = { authenticate, adminOnly, creatorOnly, hasCreatorAccess, optionalAuth };

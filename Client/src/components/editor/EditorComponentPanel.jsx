@@ -9,7 +9,8 @@
  * - Search functionality
  */
 
-import React, { useMemo, useState } from 'react'
+import { useState } from 'react'
+import { Icon } from '@/components/layout/Brand'
 
 function EditorComponentPanel({ onBlockCreate, query }) {
   const [expandedCategory, setExpandedCategory] = useState(null)
@@ -36,7 +37,11 @@ function EditorComponentPanel({ onBlockCreate, query }) {
       category: 'Shapes',
       items: [
         { id: 'shape-rectangle', name: 'Rectangle Zone', type: 'zone', shape: 'rectangle', width: 220, height: 140, color: '#0ea5e9' },
+        { id: 'road-straight', name: 'Straight Road', type: 'line', shape: 'line', width: 220, height: 24, color: '#64748b' },
+        { id: 'road-wide', name: 'Wide Road', type: 'line', shape: 'line', width: 300, height: 36, color: '#64748b' },
         { id: 'shape-circle', name: 'Circle Plaza', type: 'zone', shape: 'circle', width: 160, height: 160, color: '#14b8a6' },
+        { id: 'playing-field', name: 'Playing field', type: 'ground', shape: 'rectangle', width: 250, height: 150, color: '#16a34a' },
+        { id: 'footpath', name: 'Footpath', type: 'path', shape: 'rectangle', width: 180, height: 20, color: '#64748b' },
         { id: 'shape-diamond', name: 'Diamond Block', type: 'zone', shape: 'diamond', width: 170, height: 170, color: '#f59e0b' },
         { id: 'shape-triangle', name: 'Triangle Hall', type: 'zone', shape: 'triangle', width: 180, height: 160, color: '#ef4444' },
         { id: 'shape-hexagon', name: 'Hexagon Arena', type: 'zone', shape: 'hexagon', width: 180, height: 170, color: '#8b5cf6' },
@@ -70,25 +75,16 @@ function EditorComponentPanel({ onBlockCreate, query }) {
     },
   ]
 
-  // Generate unique ID
-  const generateId = () => {
-    return `block-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-  }
-
-  // Filter library based on search query
-  const filteredLibrary = useMemo(() => {
-    if (!query) return componentLibrary
-
-    return componentLibrary.map(category => ({
+  const search = query.trim().toLowerCase()
+  const filteredLibrary = search
+    ? componentLibrary.map(category => ({
       ...category,
-      items: category.items.filter(item =>
-        item.name.toLowerCase().includes(query.toLowerCase())
-      )
+      items: category.items.filter(item => item.name.toLowerCase().includes(search)),
     })).filter(category => category.items.length > 0)
-  }, [query])
+    : componentLibrary
 
   const handleDragStart = (e, component) => {
-    const dimensions = customDimensions[component.id] || { width: component.width, height: component.height }
+    const dimensions = getDimensions(component)
     e.dataTransfer.effectAllowed = 'copy'
     e.dataTransfer.setData('application/json', JSON.stringify({
       type: 'component',
@@ -98,10 +94,9 @@ function EditorComponentPanel({ onBlockCreate, query }) {
 
   const handleComponentClick = (component) => {
     // Create block at center of canvas with custom dimensions
-    const dimensions = customDimensions[component.id] || { width: component.width, height: component.height }
+    const dimensions = getDimensions(component)
     
     const newBlock = {
-      id: generateId(),
       name: component.name,
       type: component.type,
       x: 100,
@@ -121,30 +116,26 @@ function EditorComponentPanel({ onBlockCreate, query }) {
   }
 
   const handleDimensionChange = (componentId, dimension, value) => {
-    const numValue = Math.max(10, parseInt(value) || 0)
     setCustomDimensions(prev => ({
       ...prev,
       [componentId]: {
         ...(prev[componentId] || {}),
-        [dimension]: numValue,
+        [dimension]: value,
       },
     }))
   }
 
   const getDimensions = (component) => {
-    return customDimensions[component.id] || { width: component.width, height: component.height }
+    const size = customDimensions[component.id] || {}
+    const clamp = (value, fallback) => Math.max(10, Math.min(4000, Number.parseInt(value, 10) || fallback))
+    return { width: clamp(size.width, component.width), height: clamp(size.height, component.height) }
   }
 
   return (
-    <div className="w-80 bg-surface border border-border rounded-lg flex flex-col overflow-hidden">
+    <div className="min-w-0 bg-surface border border-border rounded-lg flex flex-col overflow-hidden max-h-[65dvh]">
       {/* Header */}
       <div className="p-3 border-b border-border bg-panel">
         <h3 className="text-sm font-bold text-primary">Components</h3>
-        <p className="text-xs text-text-muted mt-1">
-          {filteredLibrary.reduce((sum, cat) => sum + cat.items.length, 0)} item
-          {filteredLibrary.reduce((sum, cat) => sum + cat.items.length, 0) !== 1 ? 's' : ''}
-        </p>
-        <p className="text-xs text-text-muted mt-2">Adjust W/H or drag to canvas</p>
       </div>
 
       {/* Components List */}
@@ -154,11 +145,15 @@ function EditorComponentPanel({ onBlockCreate, query }) {
             <p className="text-sm text-text-muted">No components found</p>
           </div>
         ) : (
-          filteredLibrary.map(category => (
+          filteredLibrary.map(category => {
+            const expanded = Boolean(search) || expandedCategory === category.category
+            return (
             <div key={category.category} className="border-b border-border last:border-b-0">
               {/* Category Header - Collapsible */}
               <button
                 onClick={() => setExpandedCategory(expandedCategory === category.category ? null : category.category)}
+                aria-expanded={expanded}
+                disabled={Boolean(search)}
                 className="w-full px-3 py-2 bg-panel/50 hover:bg-panel transition text-left flex justify-between items-center"
               >
                 <p className="text-xs font-semibold text-text-muted uppercase tracking-wide">
@@ -166,7 +161,7 @@ function EditorComponentPanel({ onBlockCreate, query }) {
                 </p>
                 <svg 
                   className={`w-4 h-4 text-text-muted transition-transform ${
-                    expandedCategory === category.category ? 'rotate-180' : ''
+                    expanded ? 'rotate-180' : ''
                   }`} 
                   fill="none" 
                   stroke="currentColor" 
@@ -177,10 +172,10 @@ function EditorComponentPanel({ onBlockCreate, query }) {
               </button>
 
               {/* Category Items - Expandable */}
-              {expandedCategory === category.category && (
+              {expanded && (
                 <div className="divide-y divide-border/30">
                   {category.items.map(component => {
-                    const dims = getDimensions(component)
+                    const size = customDimensions[component.id] || {}
                     return (
                       <div
                         key={component.id}
@@ -189,9 +184,10 @@ function EditorComponentPanel({ onBlockCreate, query }) {
                         className="bg-panel/20 hover:bg-panel/40 transition p-3 space-y-2 cursor-move group"
                       >
                         {/* Component Header */}
-                        <div 
+                        <button type="button"
                           onClick={() => handleComponentClick(component)}
-                          className="flex items-start gap-2 hover:opacity-80 transition cursor-pointer"
+                          aria-label={`Add ${component.name}`}
+                          className="flex w-full items-start gap-2 text-left hover:opacity-80 transition"
                         >
                           {/* Color Indicator */}
                           <div
@@ -211,30 +207,32 @@ function EditorComponentPanel({ onBlockCreate, query }) {
                           </div>
 
                           {/* Add Icon */}
-                          <span className="text-sm text-blue-primary font-bold group-hover:scale-110 transition">➕</span>
-                        </div>
+                          <Icon name="plus" size={17} />
+                        </button>
 
                         {/* Dimension Controls */}
                         <div className="grid grid-cols-2 gap-2 bg-surface/50 p-2 rounded">
                           <div>
-                            <label className="block text-xs text-text-muted font-medium mb-1">Width</label>
+                            <label className="block text-xs text-text-muted font-medium mb-1" htmlFor={`${component.id}-width`}>Width</label>
                             <input
+                              id={`${component.id}-width`}
                               type="number"
                               min="10"
-                              max="2000"
-                              value={dims.width}
+                              max="4000"
+                              value={size.width ?? component.width}
                               onChange={(e) => handleDimensionChange(component.id, 'width', e.target.value)}
                               onClick={(e) => e.stopPropagation()}
                               className="w-full px-2 py-1 bg-surface border border-border/50 rounded text-xs text-primary focus:outline-none focus:ring-1 focus:ring-blue-primary"
                             />
                           </div>
                           <div>
-                            <label className="block text-xs text-text-muted font-medium mb-1">Height</label>
+                            <label className="block text-xs text-text-muted font-medium mb-1" htmlFor={`${component.id}-height`}>Height</label>
                             <input
+                              id={`${component.id}-height`}
                               type="number"
                               min="10"
-                              max="2000"
-                              value={dims.height}
+                              max="3000"
+                              value={size.height ?? component.height}
                               onChange={(e) => handleDimensionChange(component.id, 'height', e.target.value)}
                               onClick={(e) => e.stopPropagation()}
                               className="w-full px-2 py-1 bg-surface border border-border/50 rounded text-xs text-primary focus:outline-none focus:ring-1 focus:ring-blue-primary"
@@ -242,26 +240,17 @@ function EditorComponentPanel({ onBlockCreate, query }) {
                           </div>
                         </div>
 
-                        {/* Size Display */}
-                        <p className="text-xs text-text-muted text-center font-mono bg-surface/30 py-1 rounded">
-                          {dims.width}×{dims.height}px
-                        </p>
                       </div>
                     )
                   })}
                 </div>
               )}
             </div>
-          ))
+            )
+          })
         )}
       </div>
 
-      {/* Footer */}
-      <div className="p-3 border-t border-border bg-panel/50 text-xs text-text-muted space-y-1">
-        <p>🖱️ Click ➕ to add block</p>
-        <p>🖱️💾 Drag to canvas</p>
-        <p>📐 Customize width/height</p>
-      </div>
     </div>
   )
 }

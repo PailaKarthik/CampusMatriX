@@ -271,7 +271,7 @@ const mlSearch = async (req, res) => {
     }
 
     // Verify project exists before querying ML service
-    const project = await Project.getById(parsedProjectId);
+    const project = await Project.getPublishedById(parsedProjectId);
     if (!project) {
       return res.status(404).json(formatResponse(false, `Project with ID ${parsedProjectId} not found`));
     }

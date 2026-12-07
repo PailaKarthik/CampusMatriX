@@ -12,38 +12,12 @@ const JWT_EXPIRE = config.JWT_EXPIRE;
 /**
  * Generate JWT token
  */
-const generateToken = (payload) => {
-  try {
-    console.log('🔑 [TOKEN] Generating token with payload:', payload)
-    console.log('🔑 [TOKEN] Using SECRET (first 20 chars):', JWT_SECRET ? JWT_SECRET.substring(0, 20) + '...' : 'NOT SET')
-    console.log('🔑 [TOKEN] Using EXPIRY:', JWT_EXPIRE)
-    
-    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRE });
-    console.log('🔑 [TOKEN] ✅ Token generated successfully')
-    return token;
-  } catch (error) {
-    console.error('🔑 [TOKEN] ❌ Token generation failed:', error.message);
-    throw new Error('Token generation failed: ' + error.message);
-  }
-};
+const generateToken = (payload) => jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRE, algorithm: 'HS256' });
 
 /**
  * Verify JWT token
  */
-const verifyToken = (token) => {
-  try {
-    console.log('🔑 [TOKEN] Verifying token...')
-    console.log('🔑 [TOKEN] Token (first 20 chars):', token.substring(0, 20) + '...')
-    console.log('🔑 [TOKEN] Using SECRET (first 20 chars):', JWT_SECRET ? JWT_SECRET.substring(0, 20) + '...' : 'NOT SET')
-    
-    const decoded = jwt.verify(token, JWT_SECRET);
-    console.log('🔑 [TOKEN] ✅ Token verified, decoded:', decoded)
-    return decoded;
-  } catch (error) {
-    console.error('🔑 [TOKEN] ❌ Token verification failed:', error.message);
-    throw error;
-  }
-};
+const verifyToken = (token) => jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
 
 /**
  * Decode JWT token without verification

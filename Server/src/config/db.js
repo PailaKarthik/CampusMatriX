@@ -1,109 +1,93 @@
-const mysql = require('mysql2/promise');
+const { Pool } = require('pg');
 const { config } = require('./env');
 
-// Create connection pool
-const pool = mysql.createPool({
-  host: config.DB_HOST,
-  user: config.DB_USER,
-  password: config.DB_PASSWORD,
-  database: config.DB_NAME,
-  port: config.DB_PORT,
-  waitForConnections: true,
-  connectionLimit: config.DB_CONNECTION_LIMIT,
-  queueLimit: 0,
-  enableKeepAlive: true,
-});
-
 const DATABASE_UNAVAILABLE_CODES = new Set([
-  'ECONNREFUSED',
-  'ENOTFOUND',
-  'PROTOCOL_CONNECTION_LOST',
-  'ETIMEDOUT',
-  'EHOSTUNREACH',
+  'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'EHOSTUNREACH',
+  '08000', '08001', '08003', '08004', '08006', '08007',
+  '53300', '57P01', '57P02', '57P03',
 ]);
 
-function mapDatabaseError(error) {
-  if (error && DATABASE_UNAVAILABLE_CODES.has(error.code)) {
-    const mappedError = new Error('Database service is currently unavailable');
-    mappedError.status = 503;
-    mappedError.code = error.code;
-    mappedError.originalMessage = error.message;
-    return mappedError;
+let pool;
+
+function connectionOptions({ direct = false } = {}) {
+  const name = direct && config.DATABASE_URL_DIRECT ? 'DATABASE_URL_DIRECT' : 'DATABASE_URL';
+  let url;
+  try {
+    url = new URL(config[name]);
+    if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname || url.pathname.length <= 1) {
+      throw new Error('Invalid PostgreSQL connection URL');
+    }
+  } catch {
+    const error = new Error(`Set ${name} to a valid PostgreSQL connection URL in Server/.env or the server environment`);
+    error.status = 503;
+    throw error;
   }
 
+  if (url.hostname.endsWith('.neon.tech') && url.searchParams.get('sslmode') === 'require') {
+    url.searchParams.set('sslmode', 'verify-full');
+  }
+
+  return {
+    connectionString: url.toString(),
+    ssl: true,
+    enableChannelBinding: url.searchParams.get('channel_binding') !== 'disable',
+    connectionTimeoutMillis: 10000,
+    keepAlive: true,
+  };
+}
+
+function getPool() {
+  if (!pool) {
+    pool = new Pool({ ...connectionOptions(), max: config.DB_CONNECTION_LIMIT });
+    pool.on('error', (error) => console.error('Idle database connection error:', error.message));
+  }
+  return pool;
+}
+
+async function closePool() {
+  if (pool) await pool.end();
+}
+
+function mapDatabaseError(error) {
+  if (DATABASE_UNAVAILABLE_CODES.has(error.code) ||
+      error.message === 'Connection terminated unexpectedly' || error.message === 'timeout exceeded when trying to connect' ||
+      error.message === 'Connection terminated due to connection timeout') {
+    const mappedError = new Error('Database service is currently unavailable', { cause: error });
+    mappedError.status = 503;
+    mappedError.code = error.code;
+    return mappedError;
+  }
   return error;
 }
 
-/**
- * Execute database query using connection pool
- * @param {string} sql - SQL query string with ? placeholders
- * @param {Array} values - Parameter values for prepared statement
- * @returns {Promise<Array>} Query results [rows, fields]
- */
-async function query(sql, values = []) {
-  let connection;
+async function query(sql, values) {
   try {
-    connection = await pool.getConnection();
-    const [rows, fields] = await connection.execute(sql, values);
-    return [rows, fields];
+    return await getPool().query(sql, values);
   } catch (error) {
-    console.error('Database query error:', error.message || error.code || 'Unknown database error');
     throw mapDatabaseError(error);
-  } finally {
-    if (connection) {
-      await connection.release();
-    }
   }
 }
 
-/**
- * Execute multiple queries in a transaction
- * @param {Function} callback - Function that receives connection and executes queries
- * @returns {Promise} Transaction result
- */
-async function transaction(callback) {
-  let connection;
+async function transaction(callback, { readOnly = false } = {}) {
+  let client;
+  let releaseError;
   try {
-    connection = await pool.getConnection();
-    await connection.beginTransaction();
-    const result = await callback(connection);
-    await connection.commit();
+    client = await getPool().connect();
+    await client.query(readOnly ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
+    const result = await callback(client);
+    await client.query('COMMIT');
     return result;
   } catch (error) {
-    if (connection) {
-      await connection.rollback();
-    }
-    console.error('Transaction error:', error.message || error.code || 'Unknown transaction error');
+    if (client) await client.query('ROLLBACK').catch((rollbackError) => { releaseError = rollbackError; });
     throw mapDatabaseError(error);
   } finally {
-    if (connection) {
-      await connection.release();
-    }
+    if (client) client.release(releaseError);
   }
 }
 
-/**
- * Check database connectivity
- * @returns {Promise<boolean>} true when database responds
- */
 async function checkConnection() {
-  let connection;
-  try {
-    connection = await pool.getConnection();
-    await connection.ping();
-    return true;
-  } catch (error) {
-    throw mapDatabaseError(error);
-  } finally {
-    if (connection) {
-      await connection.release();
-    }
-  }
+  await query('SELECT 1');
+  return true;
 }
 
-module.exports = {
-  pool,
-  query,
-  transaction,
-  checkConnection,
-};
+module.exports = { query, transaction, checkConnection, closePool, connectionOptions };

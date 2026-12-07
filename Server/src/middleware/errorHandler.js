@@ -113,16 +113,19 @@ const errorHandler = (err, req, res, next) => {
       details = err.details;
     }
   }
-  // Handle MySQL errors
-  else if (err.code === 'ER_DUP_ENTRY') {
+  // Handle PostgreSQL constraint violations
+  else if (err.code === '23505') {
     status = 409;
     message = 'Duplicate entry - this record already exists';
-  } else if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+  } else if (err.code === '23503') {
     status = 400;
     message = 'Invalid reference - parent record not found';
-  } else if (err.code === 'ER_NO_DEFAULT_FOR_FIELD') {
+  } else if (err.code === '23502') {
     status = 400;
     message = 'Missing required fields';
+  } else if (err.code === '23514' || err.code === '22001' || err.code === '22003' || err.code === '22P02') {
+    status = 400;
+    message = 'Invalid field value';
   }
   // Handle syntax/parse errors
   else if (err instanceof SyntaxError || err.type === 'entity.parse.failed') {

@@ -1,0 +1,112 @@
+/**
+ * Ask-campus assistant brain (Google Gemini).
+ * Server-side only — the API key never reaches the browser. The model only
+ * ever sees the campus snapshot we hand it, so it can't invent rooms.
+ */
+const axios = require('axios');
+
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
+const CONTEXT_MAX_CHARS = Number(process.env.AI_CONTEXT_MAX_CHARS) > 0
+  ? Number(process.env.AI_CONTEXT_MAX_CHARS)
+  : 20000;
+
+function isAssistantEnabled() {
+  return GEMINI_API_KEY.length > 0;
+}
+
+/** Compact grounded snapshot: rooms + faculty + full weekly timetables. */
+function buildCampusSnapshot(campus, { day, time } = {}) {
+  const lines = [];
+  lines.push(`Campus: ${campus.title}${campus.university && campus.university !== campus.title ? ` (${campus.university})` : ''}`);
+  if (day) lines.push(`Student's local time: ${day}${time ? ` ${time}` : ''}`);
+  for (const block of campus.blocks || []) {
+    const floorNames = (block.floors || []).map((f) => f.name || `Floor ${f.floor_number}`);
+    lines.push(`\nBuilding: ${block.name}${block.type ? ` (${block.type})` : ''}${floorNames.length ? ` | Floors: ${floorNames.join(', ')}` : ''}`);
+    for (const floor of block.floors || []) {
+      for (const room of floor.rooms || []) {
+        const head = `- ${room.name} | ${room.room_type || 'Room'}${room.branch ? ` | ${room.branch}` : ''}${room.capacity != null ? ` | capacity ${room.capacity}` : ''} | ${block.name}, ${floor.name || `Floor ${floor.floor_number}`}`;
+        lines.push(head);
+        const faculty = (room.faculty || []).map((m) => m.name).filter(Boolean);
+        if (faculty.length) lines.push(`  Staff: ${faculty.join(', ')}`);
+        const slots = room.timetable || [];
+        if (slots.length) {
+          const byDay = new Map();
+          for (const s of slots) {
+            const label = `${String(s.start_time).slice(0, 5)}-${String(s.end_time).slice(0, 5)} ${s.subject || ''}${s.lecturer ? ` (${s.lecturer})` : ''}${s.batch ? ` [${s.batch}]` : ''}`;
+            if (!byDay.has(s.day)) byDay.set(s.day, []);
+            byDay.get(s.day).push(label);
+          }
+          for (const [d, items] of byDay) lines.push(`  ${d}: ${items.join('; ')}`);
+        }
+      }
+    }
+  }
+  let text = lines.join('\n');
+  if (text.length > CONTEXT_MAX_CHARS) {
+    text = text.slice(0, CONTEXT_MAX_CHARS) + '\n[truncated: more rooms exist but are omitted]';
+  }
+  return text;
+}
+
+const SYSTEM_PROMPT = `You are a helpful campus guide inside a campus-map app. Answer ONLY from the campus data below — never invent buildings, rooms, people, or class times. If the answer isn't in the data, say so plainly.
+Reply in the student's language (same language as their question). Keep answers short: 1-4 sentences, no fluff.
+When the student asks where something is / how to reach a room or building, name it clearly.
+
+Respond with JSON only, exactly this shape:
+{"answer": "<your short answer>", "room": "<exact room name from the data, or null>", "building": "<exact building name from the data, or null>"}
+Set "room" when the question is about one specific room (e.g. directions, its timetable, its staff). Set "building" when it's about a whole building. Otherwise both null.`;
+
+/** Ask Gemini about a campus. Resolves to { answer, room, building }. */
+async function askCampus({ snapshot, question }) {
+  if (!isAssistantEnabled()) {
+    const error = new Error('The campus assistant is not set up yet (missing GEMINI_API_KEY)');
+    error.status = 503;
+    throw error;
+  }
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
+  const body = {
+    system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    contents: [{ parts: [{ text: `CAMPUS DATA:\n${snapshot}\n\nSTUDENT QUESTION: ${question}` }] }],
+    generationConfig: { temperature: 0.3, maxOutputTokens: 400, responseMimeType: 'application/json' },
+  };
+  // Free tier occasionally answers 503/429 under load — one quick retry.
+  let raw = '';
+  let lastError = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { data } = await axios.post(url, body, {
+        params: { key: GEMINI_API_KEY },
+        timeout: 25000,
+        headers: { 'Content-Type': 'application/json' },
+      });
+      raw = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+      lastError = null;
+      break;
+    } catch (error) {
+      lastError = error;
+      const retryable = error.response?.status === 503 || error.response?.status === 429 || error.code === 'ECONNABORTED';
+      if (!retryable || attempt === 1) break;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+  }
+  if (lastError) {
+    const apiMessage = lastError.response?.data?.error?.message;
+    const err = new Error(apiMessage || 'The assistant took too long — try a shorter question');
+    err.status = lastError.response?.status === 400 ? 502 : 503;
+    throw err;
+  }
+  try {
+    const cleaned = raw.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+    const parsed = JSON.parse(cleaned);
+    return {
+      answer: String(parsed.answer || '').slice(0, 1200) || 'I could not find that in the campus data.',
+      room: parsed.room || null,
+      building: parsed.building || null,
+    };
+  } catch {
+    return { answer: raw.slice(0, 1200) || 'I could not find that in the campus data.', room: null, building: null };
+  }
+}
+
+module.exports = { isAssistantEnabled, buildCampusSnapshot, askCampus, GEMINI_MODEL };

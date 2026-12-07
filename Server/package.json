@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "db:init": "node database/init.js"
+    "db:init": "node database/init.js",
+    "admin:bootstrap": "node database/bootstrap-admin.js",
+    "admin:grant": "node database/grant-admin.js"
   },
   "keywords": [
     "express",
@@ -19,6 +21,8 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1185.0",
+    "@aws-sdk/s3-request-presigner": "^3.1185.0",
     "axios": "^1.13.6",
     "bcryptjs": "^2.4.3",
     "compression": "^1.8.1",
@@ -30,7 +34,7 @@
     "hpp": "^0.2.3",
     "jsonwebtoken": "^9.0.0",
     "morgan": "^1.10.0",
-    "mysql2": "^3.0.0",
+    "pg": "^8.16.3",
     "uuid": "^9.0.0"
   },
   "devDependencies": {

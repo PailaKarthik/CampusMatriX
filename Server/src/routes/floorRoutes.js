@@ -41,4 +41,12 @@ router.put('/:id', authenticate, asyncHandler(floorController.updateFloor));
  */
 router.delete('/:id', authenticate, asyncHandler(floorController.deleteFloor));
 
+/**
+ * @route   POST /api/floors/:id/duplicate
+ * @desc    Copy a floor with all of its rooms in one transaction
+ * @param   id - Floor ID
+ * @access  Private - JWT required, project owner only
+ */
+router.post('/:id/duplicate', authenticate, asyncHandler(floorController.duplicateFloor));
+
 module.exports = router;

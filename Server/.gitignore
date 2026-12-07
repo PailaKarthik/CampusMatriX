@@ -1,7 +1,8 @@
 # Dependencies
 node_modules/
-package-lock.json
 yarn.lock
+# NOTE: package-lock.json is intentionally committed — Render and CI use it
+# for reproducible installs. Do not ignore it.
 
 # Environment variables
 .env

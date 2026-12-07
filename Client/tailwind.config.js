@@ -15,36 +15,37 @@ export default {
 
       /* Color Tokens - Design System */
       colors: {
-        page: "rgb(5, 13, 26)",           // --bg
-        panel: "rgb(12, 22, 40)",         // --panel
-        surface: "rgb(15, 23, 42)",       // --surface
-        border: "rgb(30, 41, 59)",        // --border
-        subtle: "rgb(51, 65, 85)",        // --subtle
-        "text-primary": "rgb(226, 232, 240)",   // --text
-        "text-muted": "rgb(100, 116, 139)",     // --text-muted
-        "text-dim": "rgb(148, 163, 184)",       // --text-dim
+        page: "rgb(13, 19, 37)",           // --bg
+        panel: "rgb(20, 29, 52)",         // --panel
+        surface: "rgb(24, 36, 63)",       // --surface
+        border: "rgb(51, 66, 99)",        // --border
+        subtle: "rgb(80, 100, 140)",        // --subtle
+        "blue-primary": "rgb(54, 91, 234)",
+        "text-primary": "rgb(242, 245, 255)",   // --text
+        "text-muted": "rgb(174, 187, 214)",     // --text-muted
+        "text-dim": "rgb(197, 209, 235)",       // --text-dim
       },
 
       /* Background Colors */
       backgroundColor: {
-        page: "rgb(5, 13, 26)",
-        panel: "rgb(12, 22, 40)",
-        surface: "rgb(15, 23, 42)",
-        "blue-primary": "rgb(37, 99, 235)",
-        "blue-dim": "rgb(30, 58, 95)",
+        page: "rgb(13, 19, 37)",
+        panel: "rgb(20, 29, 52)",
+        surface: "rgb(24, 36, 63)",
+        "blue-primary": "rgb(54, 91, 234)",
+        "blue-dim": "rgb(38, 54, 92)",
       },
 
       /* Text Colors */
       textColor: {
-        primary: "rgb(226, 232, 240)",
-        muted: "rgb(100, 116, 139)",
-        dim: "rgb(148, 163, 184)",
+        primary: "rgb(242, 245, 255)",
+        muted: "rgb(174, 187, 214)",
+        dim: "rgb(197, 209, 235)",
       },
 
       /* Border Colors */
       borderColor: {
-        divider: "rgb(30, 41, 59)",
-        subtle: "rgb(51, 65, 85)",
+        divider: "rgb(51, 66, 99)",
+        subtle: "rgb(80, 100, 140)",
       },
 
       /* Spacing */
@@ -60,7 +61,7 @@ export default {
 
       /* Ring Colors */
       ringColor: {
-        primary: "rgb(37, 99, 235)",
+        primary: "rgb(54, 91, 234)",
       },
     },
   },

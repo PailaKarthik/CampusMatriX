@@ -12,14 +12,11 @@ const authApi = {
    */
   login: async (credentials) => {
     try {
-      console.log('🔐 [AUTH API] Logging in with:', credentials.email)
       const response = await axiosClient.post('/auth/login', credentials)
-      console.log('🔐 [AUTH API] Response:', response.data)
       
       // Token and user are in response.data.data (nested due to formatResponse)
       if (response.data.success && response.data.data) {
         const { token, user } = response.data.data
-        console.log('🔐 [AUTH API] Token found, storing in localStorage')
         localStorage.setItem('token', token)
         localStorage.setItem('user', JSON.stringify(user))
       }
@@ -29,7 +26,6 @@ const authApi = {
         message: response.data.message,
       }
     } catch (error) {
-      console.error('🔐 [AUTH API] Login error:', error)
       return {
         success: false,
         error: error.response?.data?.message || error.message,
@@ -45,14 +41,11 @@ const authApi = {
    */
   register: async (userData) => {
     try {
-      console.log('📝 [AUTH API] Registering user:', userData.email)
       const response = await axiosClient.post('/auth/register', userData)
-      console.log('📝 [AUTH API] Response:', response.data)
       
       // Token and user are in response.data.data (nested due to formatResponse)
       if (response.data.success && response.data.data) {
         const { token, user } = response.data.data
-        console.log('📝 [AUTH API] Token found, storing in localStorage')
         localStorage.setItem('token', token)
         localStorage.setItem('user', JSON.stringify(user))
       }
@@ -62,7 +55,6 @@ const authApi = {
         message: response.data.message,
       }
     } catch (error) {
-      console.error('📝 [AUTH API] Register error:', error)
       return {
         success: false,
         error: error.response?.data?.message || error.message,
@@ -78,8 +70,6 @@ const authApi = {
   logout: async () => {
     try {
       await axiosClient.post('/auth/logout')
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
       return {
         success: true,
         message: 'Logout successful',
@@ -89,6 +79,9 @@ const authApi = {
         success: false,
         error: error.message,
       }
+    } finally {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
     }
   },
 
@@ -98,12 +91,10 @@ const authApi = {
    */
   refreshToken: async () => {
     try {
-      console.log('🔄 [AUTH API] Refreshing token')
       const response = await axiosClient.post('/auth/refresh')
       
       // Token is in response.data.data (nested due to formatResponse)
       if (response.data.success && response.data.data?.token) {
-        console.log('🔄 [AUTH API] New token received, storing')
         localStorage.setItem('token', response.data.data.token)
       }
       return {
@@ -112,7 +103,6 @@ const authApi = {
         message: response.data.message,
       }
     } catch (error) {
-      console.error('🔄 [AUTH API] Refresh error:', error)
       return {
         success: false,
         error: error.response?.data?.message || error.message,
@@ -127,7 +117,7 @@ const authApi = {
    */
   getCurrentUser: async () => {
     try {
-      const response = await axiosClient.get('/auth/me')
+      const response = await axiosClient.get('/auth/profile')
       return {
         success: true,
         data: response.data,

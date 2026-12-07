@@ -38,7 +38,7 @@ export default function PrimaryButton({
       className={`
         ${sizeClasses[size]}
         ${full ? 'w-full' : ''}
-        bg-blue-primary hover:bg-blue-600
+        bg-blue-primary hover:bg-[#2645c5]
         text-white font-semibold rounded-lg
         focus:outline-none focus:ring-2 focus:ring-blue-primary focus:ring-offset-2 focus:ring-offset-page
         transition-smooth

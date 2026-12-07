@@ -1,6 +1,24 @@
-const { query } = require('../config/db');
+const { randomUUID } = require('node:crypto');
+const { query, transaction } = require('../config/db');
+const { ValidationError } = require('../middleware/errorHandler');
 
 class ProjectLinkModel {
+  static async publish(projectId) {
+    return transaction(async (client) => {
+      const { rows: projects } = await client.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+      if (projects.length === 0) return null;
+      const { rows: links } = await client.query(
+        'SELECT * FROM project_links WHERE project_id = $1 ORDER BY id DESC LIMIT 1', [projectId]
+      );
+      if (links.length > 0) return links[0];
+      const { rowCount } = await client.query('SELECT 1 FROM blocks WHERE project_id = $1 LIMIT 1', [projectId]);
+      if (!rowCount) throw new ValidationError('Add at least one place before publishing.');
+      const { rows: [created] } = await client.query(
+        'INSERT INTO project_links (project_id, token) VALUES ($1, $2) RETURNING *', [projectId, randomUUID()]
+      );
+      return created;
+    });
+  }
   /**
    * Create a new project link/share token
    * @param {Object} linkData - {project_id, token}
@@ -11,11 +29,12 @@ class ProjectLinkModel {
 
     const sql = `
       INSERT INTO project_links (project_id, token, created_at)
-      VALUES (?, ?, NOW())
+      VALUES ($1, $2, NOW())
+      RETURNING id
     `;
 
-    const [result] = await query(sql, [project_id, token]);
-    return result.insertId;
+    const { rows: [created] } = await query(sql, [project_id, token]);
+    return created.id;
   }
 
   /**
@@ -24,8 +43,8 @@ class ProjectLinkModel {
    * @returns {Promise<Object>} Project link object or null
    */
   static async getById(id) {
-    const sql = 'SELECT * FROM project_links WHERE id = ?';
-    const [rows] = await query(sql, [id]);
+    const sql = 'SELECT * FROM project_links WHERE id = $1';
+    const { rows } = await query(sql, [id]);
     return rows[0] || null;
   }
 
@@ -35,8 +54,8 @@ class ProjectLinkModel {
    * @returns {Promise<Object>} Project link object or null
    */
   static async getByToken(token) {
-    const sql = 'SELECT * FROM project_links WHERE token = ?';
-    const [rows] = await query(sql, [token]);
+    const sql = 'SELECT * FROM project_links WHERE LOWER(token) = LOWER($1)';
+    const { rows } = await query(sql, [token]);
     return rows[0] || null;
   }
 
@@ -46,9 +65,9 @@ class ProjectLinkModel {
    * @returns {Promise<boolean>} True if deleted
    */
   static async delete(id) {
-    const sql = 'DELETE FROM project_links WHERE id = ?';
-    const [result] = await query(sql, [id]);
-    return result.affectedRows > 0;
+    const sql = 'DELETE FROM project_links WHERE id = $1';
+    const { rowCount } = await query(sql, [id]);
+    return rowCount > 0;
   }
 
   /**
@@ -61,23 +80,23 @@ class ProjectLinkModel {
     const values = [];
 
     if (filters.project_id) {
-      sql += ' AND project_id = ?';
+      sql += ` AND project_id = $${values.length + 1}`;
       values.push(filters.project_id);
     }
 
     sql += ' ORDER BY created_at DESC';
 
     if (filters.limit) {
-      sql += ' LIMIT ?';
+      sql += ` LIMIT $${values.length + 1}`;
       values.push(filters.limit);
 
       if (filters.offset) {
-        sql += ' OFFSET ?';
+        sql += ` OFFSET $${values.length + 1}`;
         values.push(filters.offset);
       }
     }
 
-    const [rows] = await query(sql, values);
+    const { rows } = await query(sql, values);
     return rows;
   }
 
@@ -91,12 +110,12 @@ class ProjectLinkModel {
     const values = [];
 
     if (filters.project_id) {
-      sql += ' AND project_id = ?';
+      sql += ` AND project_id = $${values.length + 1}`;
       values.push(filters.project_id);
     }
 
-    const [rows] = await query(sql, values);
-    return rows[0].total;
+    const { rows } = await query(sql, values);
+    return Number(rows[0].total);
   }
 
   /**
@@ -105,9 +124,9 @@ class ProjectLinkModel {
    * @returns {Promise<boolean>} True if token exists
    */
   static async tokenExists(token) {
-    const sql = 'SELECT COUNT(*) as count FROM project_links WHERE token = ?';
-    const [rows] = await query(sql, [token]);
-    return rows[0].count > 0;
+    const sql = 'SELECT EXISTS (SELECT 1 FROM project_links WHERE LOWER(token) = LOWER($1)) AS found';
+    const { rows } = await query(sql, [token]);
+    return rows[0].found;
   }
 
   /**
@@ -116,9 +135,9 @@ class ProjectLinkModel {
    * @returns {Promise<boolean>} True if deleted
    */
   static async deleteByProjectId(projectId) {
-    const sql = 'DELETE FROM project_links WHERE project_id = ?';
-    const [result] = await query(sql, [projectId]);
-    return result.affectedRows > 0;
+    const sql = 'DELETE FROM project_links WHERE project_id = $1';
+    const { rowCount } = await query(sql, [projectId]);
+    return rowCount > 0;
   }
 }
 

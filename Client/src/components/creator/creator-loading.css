@@ -1,0 +1,146 @@
+/* ============================================================
+   CREATOR LOADING : orbital spinner + shimmer skeletons + dots
+   Navy theme (#0d1426 / #141e34 / #365bea family). Mirrors the
+   admin loading language so both consoles feel like one product.
+   ============================================================ */
+
+/* ---------- Orbital spinner ---------- */
+.creator-orbit {
+  --orbit-size: 44px;
+  width: var(--orbit-size); height: var(--orbit-size); border-radius: 50%; flex: 0 0 auto;
+  background: conic-gradient(from 0deg, #4f74ff, #2dd4bf, #8b5bff, #4f74ff);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  animation: creator-spin 0.9s linear infinite;
+  filter: drop-shadow(0 4px 14px #4f74ff55);
+}
+.creator-orbit[data-size="sm"] { --orbit-size: 26px; }
+.creator-orbit[data-size="lg"] { --orbit-size: 64px; }
+@keyframes creator-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Bouncing dots ---------- */
+.creator-dots { display: inline-flex; gap: 7px; align-items: center; }
+.creator-dots i { width: 8px; height: 8px; border-radius: 50%; background: #7b97ff; animation: creator-dot 1.1s ease-in-out infinite; }
+.creator-dots i:nth-child(2) { animation-delay: .15s; background: #4fe0a5; }
+.creator-dots i:nth-child(3) { animation-delay: .3s; background: #8b5bff; }
+@keyframes creator-dot {
+  0%, 100% { transform: translateY(0); opacity: .55; }
+  40% { transform: translateY(-6px); opacity: 1; }
+}
+
+/* ---------- Shared skeleton base ---------- */
+.creator-loading { animation: creator-pop .4s ease both; }
+.creator-loading-simple { display: grid; justify-items: center; align-content: center; gap: 10px;
+  min-height: 40dvh; padding: 32px 16px; text-align: center; }
+.creator-loading-simple p { margin: 0; color: #8fa3c8; font-size: .9rem; line-height: 1.5;
+  display: flex; align-items: center; justify-content: center; gap: 8px; overflow-wrap: anywhere; }
+.creator-loading-simple h2 { margin: 0; color: #e8eefc; font-family: "Space Grotesk", Outfit, system-ui, sans-serif;
+  font-size: 1.05rem; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+@keyframes creator-pop {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.creator-sk {
+  position: relative; overflow: hidden;
+  background: #16264a; border: 1px solid #2c456f;
+}
+.creator-sk::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent 20%, #ffffff14 50%, transparent 80%);
+  animation: creator-shimmer 1.4s linear infinite;
+}
+@keyframes creator-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+.creator-sk-line { height: 13px; border-radius: 7px; background: #2b4476; }
+.creator-sk-line.short { width: 55%; }
+.creator-sk-line.tall { height: 30px; width: 45%; border-radius: 9px; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* ---------- Boot / gate card (access checks, full-page states) ---------- */
+.creator-boot {
+  min-height: 100dvh; min-height: 100svh; display: grid; place-items: center; padding: clamp(24px, 5vw, 56px) clamp(16px, 4vw, 40px);
+  background-color: #0d1426;
+  position: relative; isolation: isolate; overflow-x: clip;
+}
+.creator-boot-card {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  width: 100%; max-width: 420px; min-width: 0; padding: 0; text-align: center;
+  background: transparent;
+  border: 0; border-radius: 0;
+  box-shadow: none;
+}
+.creator-boot-card h2 { color: #e8eefc; font-family: "Space Grotesk", Outfit, system-ui, sans-serif; font-size: clamp(1.05rem, 2.6vw, 1.3rem); font-weight: 700; letter-spacing: -.02em; margin: 0; text-wrap: balance; }
+.creator-boot-card p { color: #8fa3c8; font-size: clamp(.85rem, 2vw, .95rem); line-height: 1.6; margin: 0; overflow-wrap: anywhere; text-wrap: balance; max-width: 38ch; }
+.creator-boot-track { width: min(240px, 64vw); height: 6px; border-radius: 999px; background: #1a2c52; border: 1px solid #2c456f; overflow: hidden; position: relative; }
+.creator-boot-track::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, #8aabff66 50%, transparent 80%); animation: creator-shimmer 1.4s linear infinite; }
+
+/* ---------- Dashboard : project card skeletons, centered like the landing grid ---------- */
+.creator-sk-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-content: start; }
+@media (max-width: 1100px) { .creator-sk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .creator-sk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.creator-sk-head { display: grid; justify-items: center; gap: 14px; text-align: center; padding: clamp(24px, 5vh, 48px) 16px; }
+.creator-sk-head p { margin: 0; color: #8fa3c8; font-size: clamp(.85rem, 2vw, .95rem); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; overflow-wrap: anywhere; }
+.creator-sk-card { border-radius: 20px; padding: 0; background: #101d38; border: 1px solid #2c456f; overflow: hidden; }
+.creator-sk-preview { height: 118px; position: relative; overflow: hidden; background: linear-gradient(135deg, #1a2c52, #233a6b); }
+.creator-sk-preview::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 20%, #ffffff14 50%, transparent 80%);
+  animation: creator-shimmer 1.4s linear infinite;
+}
+.creator-sk-body { display: grid; gap: 10px; padding: 18px; }
+.creator-sk-actions { display: flex; gap: 10px; padding: 0 18px 18px; }
+.creator-sk-btn { height: 34px; border-radius: 10px; background: #2b4476; flex: 1; position: relative; overflow: hidden; }
+.creator-sk-btn:last-child { flex: 0 0 40px; }
+.creator-sk-btn::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 20%, #ffffff10 50%, transparent 80%);
+  animation: creator-shimmer 1.4s linear infinite;
+}
+
+/* ---------- Editor / floor workbench skeletons ---------- */
+.creator-sk-workbench { display: grid; gap: 12px; min-height: min(72dvh, 640px); }
+@media (min-width: 1100px) {
+  .creator-sk-workbench { grid-template-columns: 264px minmax(0, 1fr) 300px; align-items: stretch; }
+  .creator-sk-workbench[data-cols="2"] { grid-template-columns: 264px minmax(0, 1fr); }
+}
+.creator-sk-panel { border-radius: 16px; padding: 18px; display: grid; gap: 12px; align-content: start; min-height: 200px; }
+.creator-sk-row { display: flex; align-items: center; gap: 10px; }
+.creator-sk-icon { width: 32px; height: 32px; border-radius: 9px; background: #2b4476; flex: 0 0 auto; }
+.creator-sk-stack { display: grid; gap: 6px; flex: 1; }
+.creator-sk-canvas {
+  border-radius: 16px; min-height: clamp(380px, 62dvh, 640px); display: grid; place-items: center;
+  background:
+    linear-gradient(#dce8e508 1px, transparent 1px),
+    linear-gradient(90deg, #dce8e508 1px, transparent 1px),
+    radial-gradient(700px 320px at 50% 0%, #233a6b66, transparent 65%),
+    #101d38;
+  background-size: 32px 32px, 32px 32px, auto, auto;
+  border: 1px solid #2c456f; padding: clamp(20px, 4vw, 32px) clamp(16px, 3vw, 32px);
+}
+.creator-sk-canvas-inner { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; min-width: 0; }
+.creator-sk-canvas-inner p { color: #8fa3c8; font-size: .92rem; line-height: 1.6; margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; overflow-wrap: anywhere; }
+
+/* ---------- Inline mini loader (canvas empty states, buttons, access gate) ---------- */
+.creator-mini { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: #8fa3c8; line-height: 1.55; min-width: 0; overflow-wrap: anywhere; }
+.creator-mini strong { color: #e8eefc; font-weight: 600; }
+
+@media (max-width: 760px) {
+  .creator-sk-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .creator-boot { padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .creator-boot-card { max-width: 100%; }
+  .creator-sk-canvas { min-height: clamp(320px, 58dvh, 520px); }
+  .creator-sk-panel { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .creator-boot::before,
+  .creator-orbit, .creator-sk::after, .creator-sk-preview::after,
+  .creator-sk-btn::after, .creator-dots i, .creator-boot-track::after { animation: none; }
+}

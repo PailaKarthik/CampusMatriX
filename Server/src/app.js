@@ -16,16 +16,20 @@ const { checkConnection } = require('./config/db');
 
 // Import middlewares
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
+const { authenticate, creatorOnly } = require('./middleware/authMiddleware');
 
 // Import routes
 const publicRoutes = require('./routes/publicRoutes');
 const authRoutes = require('./routes/authRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 const projectRoutes = require('./routes/projectRoutes');
 const blockRoutes = require('./routes/blockRoutes');
 const floorRoutes = require('./routes/floorRoutes');
 const roomRoutes = require('./routes/roomRoutes');
 const timetableRoutes = require('./routes/timetableRoutes');
 const searchRoutes = require('./routes/searchRoutes');
+const storageRoutes = require('./routes/storageRoutes');
+const assistantRoutes = require('./routes/assistantRoutes');
 
 const app = express();
 const isTest = config.NODE_ENV === 'test';
@@ -157,12 +161,27 @@ app.use('/api/public', publicRoutes);
 
 // API routes
 app.use('/api/auth', authRoutes);
-app.use('/api/projects', projectRoutes);
-app.use('/api/blocks', blockRoutes);
-app.use('/api/floors', floorRoutes);
-app.use('/api/rooms', roomRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/projects', authenticate, creatorOnly, projectRoutes);
+app.use('/api/blocks', authenticate, creatorOnly, blockRoutes);
+app.use('/api/floors', authenticate, creatorOnly, floorRoutes);
+app.use('/api/rooms', authenticate, creatorOnly, roomRoutes);
 app.use('/api/timetables', timetableRoutes);
 app.use('/api/search', searchRoutes);
+app.use('/api/storage', storageRoutes);
+
+// Ask-campus assistant: public but share-token scoped; strict per-IP budget
+// so one viewer can't burn through the Gemini free tier.
+if (!isTest) {
+  app.use('/api/assistant', rateLimit({
+    windowMs: config.RATE_LIMIT_WINDOW_MS,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many assistant questions — try again in a bit.' },
+  }));
+}
+app.use('/api/assistant', assistantRoutes);
 
 // Liveness probe (app process is alive)
 app.get('/health/live', (req, res) => {

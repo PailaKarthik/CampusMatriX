@@ -5,11 +5,10 @@
 
 const RoomModel = require('../models/roomModel');
 const FloorModel = require('../models/floorModel');
-const BlockModel = require('../models/blockModel');
-const ProjectModel = require('../models/projectModel');
 const { formatResponse } = require('../utils/responseFormatter');
 
 const parseNumber = (value) => {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 };
@@ -19,7 +18,40 @@ const parseInteger = (value) => {
   return Number.isInteger(parsed) ? parsed : null;
 };
 
+const parseRotation = (value) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return null;
+  const normalized = Math.round(parsed) % 360;
+  return normalized < 0 ? normalized + 360 : normalized;
+};
+
+const parseColor = (value) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string') return null;
+  const hex = value.trim().toLowerCase();
+  if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(hex)) return null;
+  return hex.length === 4
+    ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
+    : hex;
+};
+
+const parsePhotoUrl = (value) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('data:image/')) {
+    if (trimmed.length > 5000000) return null;
+    if (!/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(trimmed.slice(0, 200000))) return null;
+    return trimmed;
+  }
+  if (/^https?:\/\/.{1,2000}$/.test(trimmed)) return trimmed;
+  return null;
+};
+
 const respondWithError = (res, error, fallbackMessage) => {
+  if (error.code === '23505') return res.status(409).json(formatResponse(false, 'A room with this name already exists on this floor'));
   const status = Number.isInteger(error?.status) ? error.status : 500;
   return res.status(status).json(formatResponse(false, error?.message || fallbackMessage));
 };
@@ -35,8 +67,8 @@ const createRoom = async (req, res) => {
   const rawY = req.body.y ?? req.body.position?.y;
   const rawWidth = req.body.width ?? req.body.dimensions?.width;
   const rawHeight = req.body.height ?? req.body.dimensions?.height;
-  const rawLatitude = req.body.latitude ?? req.body.coordinates?.latitude;
-  const rawLongitude = req.body.longitude ?? req.body.coordinates?.longitude;
+  const rawLatitude = Object.hasOwn(req.body, 'latitude') ? req.body.latitude : req.body.coordinates?.latitude;
+  const rawLongitude = Object.hasOwn(req.body, 'longitude') ? req.body.longitude : req.body.coordinates?.longitude;
 
   const parsedFloorId = parseInteger(floor_id);
   const x = parseNumber(rawX);
@@ -44,8 +76,11 @@ const createRoom = async (req, res) => {
   const width = parseNumber(rawWidth);
   const height = parseNumber(rawHeight);
   const parsedCapacity = capacity === undefined ? undefined : parseInteger(capacity);
-  const latitude = rawLatitude === undefined ? undefined : parseNumber(rawLatitude);
-  const longitude = rawLongitude === undefined ? undefined : parseNumber(rawLongitude);
+  const latitude = rawLatitude == null ? rawLatitude : parseNumber(rawLatitude);
+  const longitude = rawLongitude == null ? rawLongitude : parseNumber(rawLongitude);
+  const rotation = parseRotation(req.body.rotation);
+  const color = parseColor(req.body.color);
+  const photo_url = parsePhotoUrl(req.body.photo_url ?? req.body.photoUrl);
 
   // Validate required fields
   if (!floor_id || !name || rawX === undefined || rawY === undefined || rawWidth === undefined || rawHeight === undefined) {
@@ -79,12 +114,24 @@ const createRoom = async (req, res) => {
     return res.status(400).json(formatResponse(false, 'Capacity must be a non-negative number'));
   }
 
-  if (latitude !== undefined && (latitude === null || latitude < -90 || latitude > 90)) {
+  if (rawLatitude != null && (latitude === null || latitude < -90 || latitude > 90)) {
     return res.status(400).json(formatResponse(false, 'Latitude must be between -90 and 90'));
   }
 
-  if (longitude !== undefined && (longitude === null || longitude < -180 || longitude > 180)) {
+  if (rawLongitude != null && (longitude === null || longitude < -180 || longitude > 180)) {
     return res.status(400).json(formatResponse(false, 'Longitude must be between -180 and 180'));
+  }
+
+  if (rotation === null) {
+    return res.status(400).json(formatResponse(false, 'Rotation must be a number of degrees'));
+  }
+
+  if (color === null) {
+    return res.status(400).json(formatResponse(false, 'Color must be a hex value like #3b82f6'));
+  }
+
+  if (photo_url === null) {
+    return res.status(400).json(formatResponse(false, 'Room photo must be an https URL or image upload under 5MB'));
   }
 
   if (room_type !== undefined && room_type !== null && typeof room_type !== 'string') {
@@ -100,16 +147,18 @@ const createRoom = async (req, res) => {
   }
 
   try {
-    // Verify floor exists and user owns the project
-    const floor = await FloorModel.getById(parsedFloorId);
-    if (!floor) {
+    // Verify floor exists and user owns the project — one query.
+    const scope = await FloorModel.getScope(parsedFloorId);
+    if (!scope) {
       return res.status(404).json(formatResponse(false, 'Floor not found'));
     }
 
-    const block = await BlockModel.getById(floor.block_id);
-    const project = await ProjectModel.getById(block.project_id);
-    if (project.owner_id !== req.user.userId) {
+    if (scope.owner_id !== req.user.userId) {
       return res.status(403).json(formatResponse(false, 'Unauthorized to create room in this floor'));
+    }
+
+    if ((latitude == null) !== (longitude == null)) {
+      return res.status(400).json(formatResponse(false, 'Enter both latitude and longitude or leave both empty'));
     }
 
     // Create room
@@ -126,6 +175,9 @@ const createRoom = async (req, res) => {
       capacity: parsedCapacity ?? null,
       latitude: latitude ?? null,
       longitude: longitude ?? null,
+      rotation: rotation ?? 0,
+      color: color ?? null,
+      photo_url: photo_url ?? null,
     });
 
     const room = await RoomModel.getById(roomId);
@@ -140,6 +192,9 @@ const createRoom = async (req, res) => {
         time_table: room.time_table,
         position: { x: room.x, y: room.y },
         dimensions: { width: room.width, height: room.height },
+        rotation: Number(room.rotation ?? 0),
+        color: room.color || null,
+        photo_url: room.photo_url || null,
         capacity: room.capacity,
         coordinates: { latitude: room.latitude, longitude: room.longitude },
         created_at: room.created_at,
@@ -165,15 +220,13 @@ const getFloorRooms = async (req, res) => {
   }
 
   try {
-    // Verify floor exists and user owns the project
-    const floor = await FloorModel.getById(floor_id);
-    if (!floor) {
+    // Verify floor exists and user owns the project — one query.
+    const scope = await FloorModel.getScope(floor_id);
+    if (!scope) {
       return res.status(404).json(formatResponse(false, 'Floor not found'));
     }
 
-    const block = await BlockModel.getById(floor.block_id);
-    const project = await ProjectModel.getById(block.project_id);
-    if (project.owner_id !== req.user.userId) {
+    if (scope.owner_id !== req.user.userId) {
       return res.status(403).json(formatResponse(false, 'Unauthorized to access this floor'));
     }
 
@@ -188,6 +241,9 @@ const getFloorRooms = async (req, res) => {
       time_table: r.time_table,
       position: { x: r.x, y: r.y },
       dimensions: { width: r.width, height: r.height },
+      rotation: Number(r.rotation ?? 0),
+      color: r.color || null,
+      photo_url: r.photo_url || null,
       capacity: r.capacity,
       coordinates: { latitude: r.latitude, longitude: r.longitude },
       created_at: r.created_at,
@@ -214,16 +270,19 @@ const updateRoom = async (req, res) => {
   const rawY = req.body.y ?? req.body.position?.y;
   const rawWidth = req.body.width ?? req.body.dimensions?.width;
   const rawHeight = req.body.height ?? req.body.dimensions?.height;
-  const rawLatitude = req.body.latitude ?? req.body.coordinates?.latitude;
-  const rawLongitude = req.body.longitude ?? req.body.coordinates?.longitude;
+  const rawLatitude = Object.hasOwn(req.body, 'latitude') ? req.body.latitude : req.body.coordinates?.latitude;
+  const rawLongitude = Object.hasOwn(req.body, 'longitude') ? req.body.longitude : req.body.coordinates?.longitude;
   const hasCapacity = req.body.capacity !== undefined;
   const x = rawX === undefined ? undefined : parseNumber(rawX);
   const y = rawY === undefined ? undefined : parseNumber(rawY);
   const width = rawWidth === undefined ? undefined : parseNumber(rawWidth);
   const height = rawHeight === undefined ? undefined : parseNumber(rawHeight);
   const capacity = !hasCapacity ? undefined : parseInteger(req.body.capacity);
-  const latitude = rawLatitude === undefined ? undefined : parseNumber(rawLatitude);
-  const longitude = rawLongitude === undefined ? undefined : parseNumber(rawLongitude);
+  const latitude = rawLatitude == null ? rawLatitude : parseNumber(rawLatitude);
+  const longitude = rawLongitude == null ? rawLongitude : parseNumber(rawLongitude);
+  const rotation = parseRotation(req.body.rotation);
+  const color = parseColor(req.body.color);
+  const photo_url = parsePhotoUrl(req.body.photo_url ?? req.body.photoUrl);
 
   // Validate ID is numeric
   if (!Number.isInteger(Number(id))) {
@@ -242,7 +301,11 @@ const updateRoom = async (req, res) => {
     rawHeight === undefined &&
     capacity === undefined &&
     rawLatitude === undefined &&
-    rawLongitude === undefined
+    rawLongitude === undefined &&
+    req.body.rotation === undefined &&
+    req.body.color === undefined &&
+    req.body.photo_url === undefined &&
+    req.body.photoUrl === undefined
   ) {
     return res.status(400).json(formatResponse(false, 'At least one field must be provided for update'));
   }
@@ -272,11 +335,11 @@ const updateRoom = async (req, res) => {
     return res.status(400).json(formatResponse(false, 'Capacity must be a non-negative number'));
   }
 
-  if (rawLatitude !== undefined && (latitude === null || latitude < -90 || latitude > 90)) {
+  if (rawLatitude != null && (latitude === null || latitude < -90 || latitude > 90)) {
     return res.status(400).json(formatResponse(false, 'Latitude must be between -90 and 90'));
   }
 
-  if (rawLongitude !== undefined && (longitude === null || longitude < -180 || longitude > 180)) {
+  if (rawLongitude != null && (longitude === null || longitude < -180 || longitude > 180)) {
     return res.status(400).json(formatResponse(false, 'Longitude must be between -180 and 180'));
   }
 
@@ -292,21 +355,38 @@ const updateRoom = async (req, res) => {
     return res.status(400).json(formatResponse(false, 'Time table must be a string'));
   }
 
+  if (rotation === null) {
+    return res.status(400).json(formatResponse(false, 'Rotation must be a number of degrees'));
+  }
+
+  if (color === null) {
+    return res.status(400).json(formatResponse(false, 'Color must be a hex value like #3b82f6'));
+  }
+
+  if (photo_url === null) {
+    return res.status(400).json(formatResponse(false, 'Room photo must be an https URL or image upload under 5MB'));
+  }
+
   try {
-    // Verify room exists and user owns the project
-    const room = await RoomModel.getById(id);
-    if (!room) {
+    // Verify room exists and user owns the project — one query.
+    const scope = await RoomModel.getScope(id);
+    if (!scope) {
       return res.status(404).json(formatResponse(false, 'Room not found'));
     }
 
-    const floor = await FloorModel.getById(room.floor_id);
-    const block = await BlockModel.getById(floor.block_id);
-    const project = await ProjectModel.getById(block.project_id);
-    if (project.owner_id !== req.user.userId) {
+    if (scope.owner_id !== req.user.userId) {
       return res.status(403).json(formatResponse(false, 'Unauthorized to modify this room'));
     }
 
-    const updated = await RoomModel.update(id, {
+    if (latitude !== undefined || longitude !== undefined) {
+      const nextLatitude = latitude === undefined ? scope.latitude : latitude;
+      const nextLongitude = longitude === undefined ? scope.longitude : longitude;
+      if ((nextLatitude == null) !== (nextLongitude == null)) {
+        return res.status(400).json(formatResponse(false, 'Enter both latitude and longitude or leave both empty'));
+      }
+    }
+
+    const updatedRoom = await RoomModel.update(id, {
       name: name !== undefined ? name.trim() : undefined,
       room_type,
       branch,
@@ -318,13 +398,14 @@ const updateRoom = async (req, res) => {
       capacity,
       latitude,
       longitude,
+      rotation,
+      color,
+      photo_url,
     });
 
-    if (!updated) {
+    if (!updatedRoom) {
       return res.status(500).json(formatResponse(false, 'Failed to update room'));
     }
-
-    const updatedRoom = await RoomModel.getById(id);
 
     res.status(200).json(
       formatResponse(true, 'Room updated successfully', {
@@ -336,6 +417,9 @@ const updateRoom = async (req, res) => {
         time_table: updatedRoom.time_table,
         position: { x: updatedRoom.x, y: updatedRoom.y },
         dimensions: { width: updatedRoom.width, height: updatedRoom.height },
+        rotation: Number(updatedRoom.rotation ?? 0),
+        color: updatedRoom.color || null,
+        photo_url: updatedRoom.photo_url || null,
         capacity: updatedRoom.capacity,
         coordinates: { latitude: updatedRoom.latitude, longitude: updatedRoom.longitude },
       })
@@ -360,16 +444,13 @@ const deleteRoom = async (req, res) => {
   }
 
   try {
-    // Verify room exists and user owns the project
-    const room = await RoomModel.getById(id);
-    if (!room) {
+    // Verify room exists and user owns the project — one query.
+    const scope = await RoomModel.getScope(id);
+    if (!scope) {
       return res.status(404).json(formatResponse(false, 'Room not found'));
     }
 
-    const floor = await FloorModel.getById(room.floor_id);
-    const block = await BlockModel.getById(floor.block_id);
-    const project = await ProjectModel.getById(block.project_id);
-    if (project.owner_id !== req.user.userId) {
+    if (scope.owner_id !== req.user.userId) {
       return res.status(403).json(formatResponse(false, 'Unauthorized to delete this room'));
     }
 

@@ -1,6 +1,7 @@
 const dotenv = require('dotenv');
+const path = require('node:path');
 
-dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const ALLOWED_NODE_ENVS = new Set(['development', 'test', 'production']);
 const DEFAULT_JWT_SECRET = 'your_super_secret_jwt_key_change_this_in_production';
@@ -57,30 +58,6 @@ function normalizeMethods(value) {
   return ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'];
 }
 
-/**
- * Parse DATABASE_URL in format: mysql://user:password@host:port/database
- * Falls back to individual DB_* variables if not provided
- */
-function parseDatabaseUrl(urlString) {
-  if (!urlString) {
-    return null;
-  }
-
-  try {
-    const url = new URL(urlString);
-    return {
-      host: url.hostname,
-      user: url.username || 'root',
-      password: decodeURIComponent(url.password || ''),
-      database: url.pathname.substring(1), // Remove leading '/'
-      port: parseInt(url.port, 10) || 3306,
-    };
-  } catch (error) {
-    console.error('[CONFIG] Invalid DATABASE_URL format:', error.message);
-    return null;
-  }
-}
-
 function isLikelyOriginPattern(value) {
   if (value === '*') {
     return true;
@@ -102,8 +79,8 @@ function validateConfig(config) {
     errors.push('PORT must be between 1 and 65535');
   }
 
-  if (config.DB_PORT <= 0 || config.DB_PORT > 65535) {
-    errors.push('DB_PORT must be between 1 and 65535');
+  if (config.DB_CONNECTION_LIMIT <= 0) {
+    errors.push('DB_CONNECTION_LIMIT must be greater than 0');
   }
 
   if (config.RATE_LIMIT_WINDOW_MS <= 0) {
@@ -131,13 +108,6 @@ function validateConfig(config) {
       warnings.push('CORS_ORIGIN is set to * in production. Restrict it to trusted origins.');
     }
 
-    if (!config.DB_PASSWORD) {
-      warnings.push('DB_PASSWORD is empty in production. Confirm this is intentional.');
-    }
-
-    if (config.ADMIN_EMAILS.length === 0) {
-      warnings.push('ADMIN_EMAILS is empty in production. Admin login endpoints will be unavailable.');
-    }
   }
 
   if (Array.isArray(config.CORS_ORIGIN)) {
@@ -160,9 +130,6 @@ function validateConfig(config) {
   }
 }
 
-// Parse DATABASE_URL if provided (takes precedence)
-const dbUrlConfig = parseDatabaseUrl(process.env.DATABASE_URL);
-
 const config = {
   NODE_ENV: process.env.NODE_ENV || 'development',
   HOST: process.env.HOST || '0.0.0.0',
@@ -170,11 +137,8 @@ const config = {
   TRUST_PROXY: parseBoolean(process.env.TRUST_PROXY, false),
   APP_VERSION: process.env.APP_VERSION || '1.0.0',
 
-  DB_HOST: dbUrlConfig?.host || process.env.DB_HOST || 'localhost',
-  DB_USER: dbUrlConfig?.user || process.env.DB_USER || 'root',
-  DB_PASSWORD: dbUrlConfig?.password || process.env.DB_PASSWORD || '',
-  DB_NAME: dbUrlConfig?.database || process.env.DB_NAME || 'campus_matrix',
-  DB_PORT: dbUrlConfig?.port || parseInteger(process.env.DB_PORT, 3306),
+  DATABASE_URL: process.env.DATABASE_URL?.trim(),
+  DATABASE_URL_DIRECT: process.env.DATABASE_URL_DIRECT?.trim(),
   DB_CONNECTION_LIMIT: parseInteger(process.env.DB_CONNECTION_LIMIT, 10),
 
   JWT_SECRET: process.env.JWT_SECRET || DEFAULT_JWT_SECRET,
@@ -197,7 +161,6 @@ const config = {
   GRACEFUL_SHUTDOWN_TIMEOUT_MS: parseInteger(process.env.GRACEFUL_SHUTDOWN_TIMEOUT_MS, 10000),
   LOG_LEVEL: process.env.LOG_LEVEL || 'info',
   API_BASE_URL: process.env.API_BASE_URL || '',
-  ADMIN_EMAILS: normalizeList(process.env.ADMIN_EMAILS),
 };
 
 validateConfig(config);

@@ -27,14 +27,20 @@ function FloorCanvas({ floor, rooms, onRoomsUpdate }) {
 
   const canvasWidth = 1200
   const canvasHeight = 800
-  const roomTypes = ['Classroom', 'Lab', 'Office', 'Restroom', 'Conference Room', 'Storage']
+  const roomTypes = ['Classroom', 'Lab', 'Office', 'Staff', 'Corridor', 'Washroom', 'Stairs', 'Elevator', 'Entrance', 'Lobby', 'Storage', 'Other']
   const roomColors = {
     'Classroom': '#60a5fa',
     'Lab': '#93c5fd',
     'Office': '#dbeafe',
-    'Restroom': '#f87171',
-    'Conference Room': '#fbbf24',
+    'Staff': '#fca5a5',
+    'Corridor': '#9ca3af',
+    'Washroom': '#7dd3fc',
+    'Stairs': '#fdba74',
+    'Elevator': '#c4b5fd',
+    'Entrance': '#6ee7b7',
+    'Lobby': '#5eead4',
     'Storage': '#9ca3af',
+    'Other': '#d1d5db',
   }
 
   // Generate unique ID
@@ -151,7 +157,7 @@ function FloorCanvas({ floor, rooms, onRoomsUpdate }) {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7" />
             </svg>
           </button>
-          <div className="px-2 py-1 text-xs text-text-muted font-mono">
+          <div className="px-2 py-1 text-xs text-text-muted tabular-nums">
             {Math.round(scale * 100)}%
           </div>
           <button
@@ -238,7 +244,7 @@ function FloorCanvas({ floor, rooms, onRoomsUpdate }) {
                   y={room.y + Math.max(10, room.height / 2 - 20)}
                   text={room.name}
                   fontSize={11}
-                  fontFamily="dm-sans"
+                  fontFamily="Outfit"
                   fill="#ffffff"
                   fontStyle="bold"
                   width={room.width - 8}
@@ -300,7 +306,7 @@ function FloorCanvas({ floor, rooms, onRoomsUpdate }) {
                     />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold text-primary truncate">{room.name}</p>
-                      <p className="text-xs text-text-muted mt-0.5 font-mono">
+                      <p className="text-xs text-text-muted mt-0.5 tabular-nums">
                         {Math.round(room.width)}×{Math.round(room.height)}px
                       </p>
                     </div>

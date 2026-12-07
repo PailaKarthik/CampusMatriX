@@ -8,6 +8,7 @@ const ProjectLinkModel = require('../models/projectLinkModel');
 const BlockModel = require('../models/blockModel');
 const { config } = require('../config/env');
 const { formatResponse } = require('../utils/responseFormatter');
+const { parseCampusBounds, parseOrientationDeg } = require('../utils/campusBounds');
 
 const parseNumber = (value) => {
   const parsed = Number(value);
@@ -25,34 +26,40 @@ const respondWithError = (res, error, fallbackMessage) => {
  * @access Private - JWT required
  */
 const createProject = async (req, res) => {
-  const { title, canvas_width, canvas_height, top_left_lat, top_left_lng, bottom_right_lat, bottom_right_lng } = req.body;
+  const { title, university, canvas_width, canvas_height } = req.body;
   const parsedCanvasWidth = parseNumber(canvas_width);
   const parsedCanvasHeight = parseNumber(canvas_height);
 
   // Validate required fields
-  if (!title || canvas_width === undefined || canvas_height === undefined) {
+  if (typeof title !== 'string' || !title.trim() || title.trim().length > 255 ||
+      (university !== undefined && (typeof university !== 'string' || university.trim().length > 255))) {
     return res.status(400).json(
-      formatResponse(false, 'Title, canvas_width, and canvas_height are required')
+      formatResponse(false, 'Enter a campus name and a valid university name')
     );
   }
 
   // Validate canvas dimensions
-  if (parsedCanvasWidth === null || parsedCanvasHeight === null || parsedCanvasWidth <= 0 || parsedCanvasHeight <= 0) {
+  if (!Number.isInteger(parsedCanvasWidth) || !Number.isInteger(parsedCanvasHeight) ||
+      parsedCanvasWidth <= 0 || parsedCanvasHeight <= 0 || parsedCanvasWidth > 4000 || parsedCanvasHeight > 3000) {
     return res.status(400).json(
-      formatResponse(false, 'Canvas dimensions must be positive numbers')
+      formatResponse(false, 'Canvas dimensions must be whole numbers up to 4000 × 3000')
     );
   }
 
   try {
+    const bounds = parseCampusBounds(req.body);
+    const orientation_deg = parseOrientationDeg(req.body);
     const projectId = await ProjectModel.create({
       owner_id: req.user.userId,
-      title,
+      title: title.trim(),
+      university: university?.trim() || req.account.college || null,
       canvas_width: parsedCanvasWidth,
       canvas_height: parsedCanvasHeight,
-      top_left_lat: top_left_lat || null,
-      top_left_lng: top_left_lng || null,
-      bottom_right_lat: bottom_right_lat || null,
-      bottom_right_lng: bottom_right_lng || null,
+      top_left_lat: bounds?.top_left_lat ?? null,
+      top_left_lng: bounds?.top_left_lng ?? null,
+      bottom_right_lat: bounds?.bottom_right_lat ?? null,
+      bottom_right_lng: bounds?.bottom_right_lng ?? null,
+      orientation_deg,
     });
 
     const project = await ProjectModel.getById(projectId);
@@ -63,6 +70,7 @@ const createProject = async (req, res) => {
         owner_id: project.owner_id,
         canvas_width: project.canvas_width,
         canvas_height: project.canvas_height,
+        orientation_deg: Number(project.orientation_deg ?? 0),
         bounds: {
           top_left: { lat: project.top_left_lat, lng: project.top_left_lng },
           bottom_right: { lat: project.bottom_right_lat, lng: project.bottom_right_lng },
@@ -83,25 +91,21 @@ const createProject = async (req, res) => {
  */
 const listProjects = async (req, res) => {
   try {
-    console.log('📂 [PROJECTS] Listing projects...')
-    console.log('📂 [PROJECTS] Authenticated user:', req.user)
-    
     if (!req.user || !req.user.userId) {
-      console.error('📂 [PROJECTS] ❌ User not authenticated in request')
       return res.status(401).json(formatResponse(false, 'Authentication required'));
     }
 
-    console.log('📂 [PROJECTS] Fetching from database for user:', req.user.userId)
     const projects = await ProjectModel.list({ owner_id: req.user.userId });
-    
-    console.log('📂 [PROJECTS] ✅ Found', projects.length, 'projects')
 
     const formattedProjects = projects.map((p) => ({
       id: p.id,
       title: p.title,
+      university: p.university,
+      public_token: p.public_token,
       owner_id: p.owner_id,
       canvas_width: p.canvas_width,
       canvas_height: p.canvas_height,
+      orientation_deg: Number(p.orientation_deg ?? 0),
       bounds: {
         top_left: { lat: p.top_left_lat, lng: p.top_left_lng },
         bottom_right: { lat: p.bottom_right_lat, lng: p.bottom_right_lng },
@@ -109,7 +113,6 @@ const listProjects = async (req, res) => {
       created_at: p.created_at,
     }));
 
-    console.log('📂 [PROJECTS] ✅ Returning formatted projects')
     res.status(200).json(
       formatResponse(true, 'Projects retrieved successfully', formattedProjects)
     );
@@ -148,9 +151,12 @@ const getProject = async (req, res) => {
       formatResponse(true, 'Project retrieved successfully', {
         id: project.id,
         title: project.title,
+        university: project.university,
+        public_token: project.public_token,
         owner_id: project.owner_id,
         canvas_width: project.canvas_width,
         canvas_height: project.canvas_height,
+        orientation_deg: Number(project.orientation_deg ?? 0),
         bounds: {
           top_left: { lat: project.top_left_lat, lng: project.top_left_lng },
           bottom_right: { lat: project.bottom_right_lat, lng: project.bottom_right_lng },
@@ -171,44 +177,16 @@ const getProject = async (req, res) => {
  */
 const updateProjectBounds = async (req, res) => {
   const { id } = req.params;
-  const { top_left_lat, top_left_lng, bottom_right_lat, bottom_right_lng } = req.body;
-  const parsedTopLeftLat = parseNumber(top_left_lat);
-  const parsedTopLeftLng = parseNumber(top_left_lng);
-  const parsedBottomRightLat = parseNumber(bottom_right_lat);
-  const parsedBottomRightLng = parseNumber(bottom_right_lng);
 
   // Validate ID is numeric
   if (!Number.isInteger(Number(id))) {
     return res.status(400).json(formatResponse(false, 'Invalid project ID'));
   }
 
-  // Validate bounds provided
-  if (
-    top_left_lat === undefined ||
-    top_left_lng === undefined ||
-    bottom_right_lat === undefined ||
-    bottom_right_lng === undefined
-  ) {
-    return res.status(400).json(
-      formatResponse(false, 'All boundary coordinates (top_left_lat, top_left_lng, bottom_right_lat, bottom_right_lng) are required')
-    );
-  }
-
-  // Validate coordinates are numbers within valid ranges
-  const coords = [parsedTopLeftLat, parsedTopLeftLng, parsedBottomRightLat, parsedBottomRightLng];
-  if (coords.includes(null)) {
-    return res.status(400).json(formatResponse(false, 'Coordinates must be valid numbers'));
-  }
-
-  if (Math.abs(parsedTopLeftLat) > 90 || Math.abs(parsedBottomRightLat) > 90) {
-    return res.status(400).json(formatResponse(false, 'Latitude must be between -90 and 90'));
-  }
-
-  if (Math.abs(parsedTopLeftLng) > 180 || Math.abs(parsedBottomRightLng) > 180) {
-    return res.status(400).json(formatResponse(false, 'Longitude must be between -180 and 180'));
-  }
-
   try {
+    const bounds = parseCampusBounds(req.body);
+    if (!bounds) return res.status(400).json(formatResponse(false, 'All four GPS coordinates are required'));
+    const orientation_deg = parseOrientationDeg(req.body);
     const project = await ProjectModel.getById(id);
 
     if (!project) {
@@ -220,12 +198,7 @@ const updateProjectBounds = async (req, res) => {
       return res.status(403).json(formatResponse(false, 'Unauthorized to modify this project'));
     }
 
-    const updated = await ProjectModel.update(id, {
-      top_left_lat: parsedTopLeftLat,
-      top_left_lng: parsedTopLeftLng,
-      bottom_right_lat: parsedBottomRightLat,
-      bottom_right_lng: parsedBottomRightLng,
-    });
+    const updated = await ProjectModel.update(id, { ...bounds, orientation_deg });
 
     if (!updated) {
       return res.status(500).json(formatResponse(false, 'Failed to update project bounds'));
@@ -237,6 +210,7 @@ const updateProjectBounds = async (req, res) => {
       formatResponse(true, 'Project bounds updated successfully', {
         id: updatedProject.id,
         title: updatedProject.title,
+        orientation_deg: Number(updatedProject.orientation_deg ?? 0),
         bounds: {
           top_left: { lat: updatedProject.top_left_lat, lng: updatedProject.top_left_lng },
           bottom_right: { lat: updatedProject.bottom_right_lat, lng: updatedProject.bottom_right_lng },
@@ -278,25 +252,15 @@ const generatePublicLink = async (req, res) => {
       return res.status(403).json(formatResponse(false, 'Unauthorized to publish this project'));
     }
 
-    // Generate or retrieve existing public link
-    // First check if link already exists
-    const existingLinks = await ProjectLinkModel.list({ project_id: id });
-    let publicLink;
-
-    if (existingLinks && existingLinks.length > 0) {
-      publicLink = existingLinks[0];
-    } else {
-      // Generate new token (UUID v4)
-      const crypto = require('crypto');
-      const token = crypto.randomUUID();
-
-      const linkId = await ProjectLinkModel.create({
-        project_id: id,
-        token,
-      });
-
-      publicLink = await ProjectLinkModel.getById(linkId);
+    let bounds;
+    try {
+      bounds = parseCampusBounds(project);
+    } catch (error) {
+      if (error.status !== 400) throw error;
     }
+    if (!bounds) return res.status(400).json(formatResponse(false, 'Set valid campus GPS bounds before publishing'));
+    const publicLink = await ProjectLinkModel.publish(id);
+    if (!publicLink) return res.status(404).json(formatResponse(false, 'Project not found'));
 
     // Construct public URL
     const baseUrl = config.API_BASE_URL || `http://localhost:${config.PORT}`;
@@ -385,6 +349,9 @@ const getProjectBlocks = async (req, res) => {
       name: b.name,
       position: { x: b.x, y: b.y },
       dimensions: { width: b.width, height: b.height },
+      rotation: Number(b.rotation ?? 0),
+      curve: Number(b.curve ?? 0),
+      color: b.color || null,
     }));
 
     res.status(200).json(

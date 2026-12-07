@@ -1,0 +1,74 @@
+# Render blueprint for Campus Matrix (free tier friendly).
+#
+# Two equivalent ways to deploy:
+#   A. Click "New +" → "Blueprint" in Render, point it at this repo.
+#      Render reads this file and creates both services below.
+#   B. Create the two services manually (dashboard steps are in README.md)
+#      and copy the same settings.
+#
+# AFTER the first deploy, set the cross-service URLs (Render can't know them
+# ahead of time):
+#   1. Open the API service → copy its public URL, e.g.
+#      https://campus-matrix-api.onrender.com
+#   2. Open the web app service → Environment → set
+#      VITE_API_URL=https://campus-matrix-api.onrender.com/api
+#      (must be the /api suffix), then "Manual Deploy → Clear build cache &
+#      deploy" so Vite bakes it in at build time.
+#   3. Open the API service → Environment → set
+#      CORS_ORIGIN=https://campus-matrix-app.onrender.com
+#      then redeploy the API.
+
+services:
+  # ---------- Backend API (Node + Express + Postgres via Neon) ----------
+  - type: web
+    name: campus-matrix-api
+    runtime: node
+    rootDir: Server
+    buildCommand: npm install
+    startCommand: npm start
+    # Idempotent migrations run before every deploy (tracked in
+    # schema_migrations, safe to re-run). New deploys never break on a
+    # missing column again.
+    preDeployCommand: npm run db:init
+    healthCheckPath: /health/live
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # Neon pooled URL (…-pooler…), sslmode=require
+      - key: DATABASE_URL_DIRECT
+        sync: false # Neon direct URL (no -pooler) — used by db:init
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        sync: false # e.g. https://campus-matrix-app.onrender.com
+      - key: BODY_LIMIT
+        value: 10mb
+      - key: GEMINI_API_KEY
+        sync: false # optional — Ask-campus assistant stays hidden without it
+      - key: STORAGE_BUCKET
+        sync: false # optional — Neon Object Storage (public_read bucket)
+      - key: STORAGE_ENDPOINT
+        sync: false
+      - key: STORAGE_REGION
+        sync: false
+      - key: STORAGE_ACCESS_KEY_ID
+        sync: false
+      - key: STORAGE_SECRET_ACCESS_KEY
+        sync: false
+
+  # ---------- Frontend (Vite SPA, served as a static site) ----------
+  - type: web
+    name: campus-matrix-app
+    runtime: static
+    rootDir: Client
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    # Single-page app: every route serves index.html, React Router takes over.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        sync: false # e.g. https://campus-matrix-api.onrender.com/api

@@ -6,7 +6,8 @@
 const express = require('express');
 const router = express.Router();
 const roomController = require('../controllers/roomController');
-const { authenticate } = require('../middleware/authMiddleware');
+const facultyController = require('../controllers/facultyController');
+const { authenticate, creatorOnly, optionalAuth } = require('../middleware/authMiddleware');
 const { asyncHandler } = require('../middleware/errorHandler');
 
 /**
@@ -20,7 +21,7 @@ router.post('/', authenticate, asyncHandler(roomController.createRoom));
 /**
  * @route   PUT /api/rooms/:id
  * @desc    Update room
- * @body    { name?, room_type?, branch?, x?, y?, width?, height?, capacity?, latitude?, longitude? }
+ * @body    { name?, room_type?, branch?, photo_url?, x?, y?, width?, height?, capacity?, latitude?, longitude? }
  * @access  Private - JWT required, project owner only
  */
 router.put('/:id', authenticate, asyncHandler(roomController.updateRoom));
@@ -31,5 +32,9 @@ router.put('/:id', authenticate, asyncHandler(roomController.updateRoom));
  * @access  Private - JWT required, project owner only
  */
 router.delete('/:id', authenticate, asyncHandler(roomController.deleteRoom));
+
+/** Staff-room faculty roster (multiple faculty per staff room). */
+router.get('/:roomId/faculty', optionalAuth, asyncHandler(facultyController.listFaculty));
+router.put('/:roomId/faculty', authenticate, creatorOnly, asyncHandler(facultyController.replaceFaculty));
 
 module.exports = router;

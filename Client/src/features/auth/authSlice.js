@@ -6,10 +6,26 @@ const initialState = {
   loading: false,
 }
 
+function readSession() {
+  const token = localStorage.getItem('token')
+  if (!token) return initialState
+  let user = null
+  try {
+    user = JSON.parse(localStorage.getItem('user'))
+  } catch {
+    localStorage.removeItem('user')
+  }
+  return { ...initialState, token, user }
+}
+
 const authSlice = createSlice({
   name: 'auth',
-  initialState,
+  initialState: readSession,
   reducers: {
+    setSession: (state, action) => {
+      state.user = action.payload.user
+      state.token = action.payload.token
+    },
     setUser: (state, action) => {
       state.user = action.payload
     },
@@ -27,5 +43,5 @@ const authSlice = createSlice({
   },
 })
 
-export const { setUser, setToken, setLoading, logout } = authSlice.actions
+export const { setSession, setUser, setToken, setLoading, logout } = authSlice.actions
 export default authSlice.reducer

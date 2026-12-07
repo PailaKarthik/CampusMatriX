@@ -4,7 +4,7 @@
  */
 
 const app = require('./app');
-const { checkConnection, pool } = require('./config/db');
+const { checkConnection, closePool } = require('./config/db');
 const { config } = require('./config/env');
 
 // Configuration
@@ -22,9 +22,6 @@ async function connectDatabase() {
 
     await checkConnection();
     console.log('✅ Database connection successful');
-    console.log(`   Host: ${config.DB_HOST}`);
-    console.log(`   Port: ${config.DB_PORT}`);
-    console.log(`   Database: ${config.DB_NAME}`);
     return true;
   } catch (error) {
     console.error('❌ Database connection failed:', error.message);
@@ -104,7 +101,7 @@ async function initialize() {
       }
 
       try {
-        await pool.end();
+        await closePool();
         console.log('✅ Database pool closed');
       } catch (error) {
         console.warn('⚠️  Failed to close database pool cleanly:', error.message);

@@ -19,9 +19,16 @@ const ROOM_COLOR_MAP = {
   Lab: '#10b981',
   Staff: '#ef4444',
   Office: '#fbbf24',
-  Utility: '#8b5cf6',
   Corridor: '#6b7280',
+  Washroom: '#38bdf8',
+  Stairs: '#fb923c',
+  Elevator: '#a78bfa',
+  Entrance: '#34d399',
+  Lobby: '#2dd4bf',
+  Storage: '#9ca3af',
   Other: '#9ca3af',
+  // Kept for rooms saved before Utility was retired.
+  Utility: '#8b5cf6',
 }
 
 function FloorCanvas({ floor, rooms, selectedRoom, onRoomSelect }) {

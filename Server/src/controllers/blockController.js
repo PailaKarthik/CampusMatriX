@@ -8,8 +8,39 @@ const ProjectModel = require('../models/projectModel');
 const { formatResponse } = require('../utils/responseFormatter');
 
 const parseNumber = (value) => {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
+  return Number.isFinite(parsed) ? Math.round(parsed) : null;
+};
+
+const fitsCanvas = (project, { x, y, width, height }) =>
+  x >= 0 && y >= 0 && width > 0 && height > 0 &&
+  (!project.canvas_width || x + width <= project.canvas_width) &&
+  (!project.canvas_height || y + height <= project.canvas_height);
+
+const parseRotation = (value) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return null;
+  const normalized = Math.round(parsed) % 360;
+  return normalized < 0 ? normalized + 360 : normalized;
+};
+
+const parseCurve = (value) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return null;
+  return Math.max(-2000, Math.min(2000, Math.round(parsed)));
+};
+
+const parseColor = (value) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string') return null;
+  const hex = value.trim().toLowerCase();
+  if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(hex)) return null;
+  return hex.length === 4
+    ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
+    : hex;
 };
 
 const respondWithError = (res, error, fallbackMessage) => {
@@ -28,6 +59,9 @@ const createBlock = async (req, res) => {
   const rawY = req.body.y ?? req.body.position?.y;
   const rawWidth = req.body.width ?? req.body.dimensions?.width;
   const rawHeight = req.body.height ?? req.body.dimensions?.height;
+  const rotation = parseRotation(req.body.rotation);
+  const curve = parseCurve(req.body.curve);
+  const color = parseColor(req.body.color);
 
   // Validate required fields
   if (!project_id || !name || rawX === undefined || rawY === undefined || rawWidth === undefined || rawHeight === undefined) {
@@ -62,6 +96,18 @@ const createBlock = async (req, res) => {
     return res.status(400).json(formatResponse(false, 'Width and height must be positive numbers'));
   }
 
+  if (rotation === null) {
+    return res.status(400).json(formatResponse(false, 'Rotation must be a number of degrees'));
+  }
+
+  if (curve === null) {
+    return res.status(400).json(formatResponse(false, 'Curve bend must be a number'));
+  }
+
+  if (color === null) {
+    return res.status(400).json(formatResponse(false, 'Color must be a hex value like #4f74ff'));
+  }
+
   try {
     // Verify project exists and user owns it
     const project = await ProjectModel.getById(projectId);
@@ -71,6 +117,9 @@ const createBlock = async (req, res) => {
 
     if (project.owner_id !== req.user.userId) {
       return res.status(403).json(formatResponse(false, 'Unauthorized to create block in this project'));
+    }
+    if (!fitsCanvas(project, { x, y, width, height })) {
+      return res.status(400).json(formatResponse(false, 'Place the entire component within the campus map'));
     }
 
     // Create block
@@ -83,6 +132,9 @@ const createBlock = async (req, res) => {
       y,
       width,
       height,
+      rotation: rotation ?? 0,
+      curve: curve ?? 0,
+      color: color ?? null,
     });
 
     const block = await BlockModel.getById(blockId);
@@ -96,6 +148,9 @@ const createBlock = async (req, res) => {
         shape: block.shape || 'rectangle',
         position: { x: block.x, y: block.y },
         dimensions: { width: block.width, height: block.height },
+        rotation: Number(block.rotation ?? 0),
+        curve: Number(block.curve ?? 0),
+        color: block.color || null,
       })
     );
   } catch (error) {
@@ -138,6 +193,9 @@ const getProjectBlocks = async (req, res) => {
       shape: b.shape || 'rectangle',
       position: { x: b.x, y: b.y },
       dimensions: { width: b.width, height: b.height },
+      rotation: Number(b.rotation ?? 0),
+      curve: Number(b.curve ?? 0),
+      color: b.color || null,
     }));
 
     res.status(200).json(
@@ -165,6 +223,9 @@ const updateBlock = async (req, res) => {
   const y = rawY === undefined ? undefined : parseNumber(rawY);
   const width = rawWidth === undefined ? undefined : parseNumber(rawWidth);
   const height = rawHeight === undefined ? undefined : parseNumber(rawHeight);
+  const rotation = parseRotation(req.body.rotation);
+  const curve = parseCurve(req.body.curve);
+  const color = parseColor(req.body.color);
 
   // Validate ID is numeric
   if (!Number.isInteger(Number(id))) {
@@ -172,7 +233,7 @@ const updateBlock = async (req, res) => {
   }
 
   // Validate at least one field is provided
-  if (name === undefined && type === undefined && shape === undefined && rawX === undefined && rawY === undefined && rawWidth === undefined && rawHeight === undefined) {
+  if (name === undefined && type === undefined && shape === undefined && rawX === undefined && rawY === undefined && rawWidth === undefined && rawHeight === undefined && req.body.rotation === undefined && req.body.curve === undefined && req.body.color === undefined) {
     return res.status(400).json(formatResponse(false, 'At least one field must be provided for update'));
   }
 
@@ -187,6 +248,18 @@ const updateBlock = async (req, res) => {
 
   if (shape !== undefined && (typeof shape !== 'string' || shape.trim().length === 0)) {
     return res.status(400).json(formatResponse(false, 'Block shape must be a non-empty string'));
+  }
+
+  if (rotation === null) {
+    return res.status(400).json(formatResponse(false, 'Rotation must be a number of degrees'));
+  }
+
+  if (curve === null) {
+    return res.status(400).json(formatResponse(false, 'Curve bend must be a number'));
+  }
+
+  if (color === null) {
+    return res.status(400).json(formatResponse(false, 'Color must be a hex value like #4f74ff'));
   }
 
   if ((rawX !== undefined || rawY !== undefined || rawWidth !== undefined || rawHeight !== undefined)) {
@@ -205,18 +278,21 @@ const updateBlock = async (req, res) => {
   }
 
   try {
-    // Verify block exists and user owns the project
-    const block = await BlockModel.getById(id);
-    if (!block) {
+    // Verify block exists and user owns the project — one query.
+    const scope = await BlockModel.getScope(id);
+    if (!scope) {
       return res.status(404).json(formatResponse(false, 'Block not found'));
     }
 
-    const project = await ProjectModel.getById(block.project_id);
-    if (project.owner_id !== req.user.userId) {
+    if (scope.owner_id !== req.user.userId) {
       return res.status(403).json(formatResponse(false, 'Unauthorized to modify this block'));
     }
 
-    const updated = await BlockModel.update(id, {
+    if ([x, y, width, height].some((value) => value !== undefined) &&
+        !fitsCanvas(scope, { x: Number(x ?? scope.x), y: Number(y ?? scope.y), width: Number(width ?? scope.width), height: Number(height ?? scope.height) })) {
+      return res.status(400).json(formatResponse(false, 'Place the entire component within the campus map'));
+    }
+    const updatedBlock = await BlockModel.update(id, {
       name: name !== undefined ? name.trim() : undefined,
       type: type !== undefined ? type.trim() : undefined,
       shape: shape !== undefined ? shape.trim() : undefined,
@@ -224,13 +300,14 @@ const updateBlock = async (req, res) => {
       y,
       width,
       height,
+      rotation,
+      curve,
+      color,
     });
 
-    if (!updated) {
+    if (!updatedBlock) {
       return res.status(500).json(formatResponse(false, 'Failed to update block'));
     }
-
-    const updatedBlock = await BlockModel.getById(id);
 
     res.status(200).json(
       formatResponse(true, 'Block updated successfully', {
@@ -241,6 +318,9 @@ const updateBlock = async (req, res) => {
         shape: updatedBlock.shape || 'rectangle',
         position: { x: updatedBlock.x, y: updatedBlock.y },
         dimensions: { width: updatedBlock.width, height: updatedBlock.height },
+        rotation: Number(updatedBlock.rotation ?? 0),
+        curve: Number(updatedBlock.curve ?? 0),
+        color: updatedBlock.color || null,
       })
     );
   } catch (error) {
@@ -263,14 +343,13 @@ const deleteBlock = async (req, res) => {
   }
 
   try {
-    // Verify block exists and user owns the project
-    const block = await BlockModel.getById(id);
-    if (!block) {
+    // Verify block exists and user owns the project — one query.
+    const scope = await BlockModel.getScope(id);
+    if (!scope) {
       return res.status(404).json(formatResponse(false, 'Block not found'));
     }
 
-    const project = await ProjectModel.getById(block.project_id);
-    if (project.owner_id !== req.user.userId) {
+    if (scope.owner_id !== req.user.userId) {
       return res.status(403).json(formatResponse(false, 'Unauthorized to delete this block'));
     }
 
@@ -283,9 +362,58 @@ const deleteBlock = async (req, res) => {
   }
 };
 
+/**
+ * POST /api/blocks/:id/duplicate
+ * Deep-copy a block with all of its floors and rooms in one transaction.
+ * @access Private - JWT required, project owner only
+ */
+const duplicateBlock = async (req, res) => {
+  const { id } = req.params;
+  const { name } = req.body;
+  const rawX = req.body.x ?? req.body.position?.x;
+  const rawY = req.body.y ?? req.body.position?.y;
+
+  if (!Number.isInteger(Number(id))) {
+    return res.status(400).json(formatResponse(false, 'Invalid block ID'));
+  }
+  if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
+    return res.status(400).json(formatResponse(false, 'Block name must be a non-empty string'));
+  }
+  const x = rawX === undefined ? undefined : parseNumber(rawX);
+  const y = rawY === undefined ? undefined : parseNumber(rawY);
+  if ((rawX !== undefined && x === null) || (rawY !== undefined && y === null)) {
+    return res.status(400).json(formatResponse(false, 'Coordinates must be numbers'));
+  }
+
+  try {
+    const { block, floors, rooms } = await BlockModel.duplicate(
+      id, { name, x, y }, req.user.userId
+    );
+    res.status(201).json(
+      formatResponse(true, 'Block duplicated successfully', {
+        id: block.id,
+        project_id: block.project_id,
+        name: block.name,
+        type: block.type,
+        shape: block.shape || 'rectangle',
+        position: { x: block.x, y: block.y },
+        dimensions: { width: block.width, height: block.height },
+        rotation: Number(block.rotation ?? 0),
+        curve: Number(block.curve ?? 0),
+        color: block.color || null,
+        counts: { floors, rooms },
+      })
+    );
+  } catch (error) {
+    console.error('Duplicate block error:', error);
+    return respondWithError(res, error, 'Failed to duplicate block');
+  }
+};
+
 module.exports = {
   createBlock,
   getProjectBlocks,
   updateBlock,
   deleteBlock,
+  duplicateBlock,
 };
