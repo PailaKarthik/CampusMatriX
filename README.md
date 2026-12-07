@@ -1,116 +1,366 @@
-# Campus Matrix 🗺️
+# 🧭 Campus Matrix
+### 📍 Interactive Campus Mapping & Navigation Platform
 
-Draw campus buildings on satellite imagery, map floors and rooms, publish
-weekly timetables, and share **one link** students open on any device —
-with live GPS guidance and an AI campus assistant.
+<p align="center">
+  <b>Design • Manage • Explore Campus Maps in Real Time</b>
+</p>
 
-- **Viewer** (`/`, `/view/:token`) — public campus directory + full-screen
-  explore map: staged building targeting, floor picker, bottom-sheet rooms,
-  per-room photos, faculty, grouped timetables, live location, Ask-campus AI.
-- **Creator** (`/creator`) — dashboard, site-plan editor, floor workbench
-  (rooms, timetables, faculty, photos), share-link publishing.
-- **Admin** (`/admin`) — campus layout review, creator approvals, analytics.
+<p align="center">
+  <img src="https://img.shields.io/badge/Frontend-React-blue?logo=react"/>
+  <img src="https://img.shields.io/badge/Backend-Node.js-green?logo=node.js"/>
+  <img src="https://img.shields.io/badge/Database-PostgreSQL-blue?logo=postgresql"/>
+  <img src="https://img.shields.io/badge/AI-Gemini-purple"/>
+  <img src="https://img.shields.io/badge/License-MIT-success"/>
+</p>
 
-## Stack
+---
 
-| Layer | Tech |
-| --- | --- |
-| Frontend | React 19 + Vite, React Router, Redux Toolkit, Konva, Leaflet |
-| Backend | Node 18+, Express 4, `pg`, JWT sessions, helmet, rate limits |
-| Data | PostgreSQL (Neon), idempotent SQL migrations in `Server/database/migrations` |
-| AI (optional) | Google Gemini (`gemini-3.5-flash-lite`) — grounded Q&A over live campus data |
-| Photos (optional) | Neon Object Storage (S3 presigned PUTs) with inline data-URL fallback |
+# 📌 Overview
 
-## Run locally
+**Campus Matrix** is a modern **digital campus navigation platform** that allows administrators to visually design campus layouts and share them with students, visitors, and staff.
 
-**1. Database** — create a Neon project (free) and copy the pooled URL.
+Instead of relying on outdated printed maps or confusing directions, users can explore buildings, floors, classrooms, and facilities directly from their devices using an **interactive campus map**.
 
-**2. Server**
+---
+
+# ❗ Problem
+
+Large campuses often face navigation issues:
+
+- 🏫 Visitors cannot easily locate buildings
+- 📚 Students struggle to find classrooms and labs
+- 🔄 Departments frequently change locations
+- 🗺 Printed maps quickly become outdated
+- 🔍 Searching for rooms or schedules is inefficient
+
+---
+
+# 💡 Solution
+
+**Campus Matrix replaces static campus maps with a dynamic digital navigation system.**
+
+Creators draw buildings on satellite imagery, map floors, rooms, timetables, faculty and photos, then publish **one shareable link**. Every update is reflected instantly for everyone opening the map.
+
+---
+
+# 🚀 Key Features
+
+## 🧑‍💻 Creator Studio
+
+- 🏢 Draw buildings/blocks on satellite imagery
+- 🏗 Define floors inside buildings
+- 🚪 Design rooms: type, branch, capacity, rotation, color
+- 📅 Weekly timetables (Mon–Sat, templates + custom grids, overlap blocking)
+- 👥 Staff rooms get a multi-faculty roster
+- 📸 Room photos (Neon Object Storage, inline fallback)
+- 🔗 Publish read-only public links, regenerate or unpublish anytime
+
+## 🗺 Interactive Campus Map (viewer)
+
+- 🔍 Zoom/pan, staged building targeting with a floating *Show rooms* pill
+- 🏢 Floor picker + bottom-sheet rooms (desktop side panel)
+- 📋 Room details: photo, faculty, grouped timetable, today's status
+- ✨ **Ask-campus assistant** — grounded AI answers + *Show on map* navigation
+- 🧭 Live GPS dot with distance/bearing/ETA guidance
+
+## 🛠 Admin Console
+
+- 🖼 Campus layout review, creator approvals, usage analytics
+
+---
+
+## 📍 GPS Location Tracking
+
+Users can view their **real-time position on the campus map**.
+
+```
+User opens campus link
+        ↓
+Browser requests GPS permission
+        ↓
+Location detected
+        ↓
+Converted to campus coordinates
+        ↓
+📍 "You Are Here" marker appears
+```
+
+This helps visitors understand their location relative to campus buildings.
+
+---
+
+## 🔎 AI Campus Assistant
+
+Users ask natural language questions answered **only from the live campus data**
+(rooms, timetables, faculty) — the model can't invent places.
+
+**Example queries**
+
+```
+Where is VDLH-1?
+What class is happening in E3 right now?
+Which labs are free today?
+Take me to the CSE staff room
+```
+
+Endpoint: `POST /api/assistant/ask` (share-token scoped, rate-limited).
+Enable with `GEMINI_API_KEY` in `Server/.env` — without it the Ask button
+hides itself and nothing breaks.
+
+---
+
+## 📱 Mobile Friendly Viewer
+
+The viewer is mobile-first: full-screen map with a drag-to-snap bottom sheet
+(peek / collapsed / open), and a floating side panel on laptop/desktop.
+
+---
+
+# 🏗 System Architecture
+
+```
+        ┌────────────────────┐
+        │   React Frontend   │
+        │  (Vite SPA, Konva, │
+        │   Leaflet, Redux)  │
+        └──────────┬─────────┘
+                   │  REST / JSON
+                   ▼
+           ┌─────────────────┐
+           │  Node.js Server │
+           │   Express API   │
+           └────────┬────────┘
+                    │
+        ┌───────────┴───────────┐
+        ▼                       ▼
+  PostgreSQL (Neon)     Gemini AI Assistant
+  + Object Storage      (grounded Q&A)
+```
+
+---
+
+# 🧩 Tech Stack
+
+## 🎨 Frontend
+
+| Technology | Purpose |
+|------------|--------|
+| ⚛ React 19 | UI framework |
+| 🧠 Redux Toolkit | State management |
+| 🗺 Konva + Leaflet | Canvas map engine + satellite/guidance |
+| 🎨 TailwindCSS | Styling |
+| 🔗 Axios | API communication |
+
+---
+
+## 🖥 Backend
+
+| Technology | Purpose |
+|------------|--------|
+| 🟢 Node.js 18+ | Backend runtime |
+| 🚏 Express.js 4 | REST API |
+| 🐘 PostgreSQL (Neon) | Database + S3-style object storage |
+| 🔐 JWT (session-bound) | Authentication |
+
+---
+
+## 🤖 AI Layer
+
+| Technology | Purpose |
+|------------|--------|
+| ✨ Gemini (`gemini-3.5-flash-lite`) | Grounded campus Q&A, JSON map targets |
+| 🧠 Legacy RAG hook | `POST /api/search` → external ML service (optional) |
+
+---
+
+# 📂 Project Structure
+
+```
+CampusMatriX
+├── Client/               # Vite SPA (Viewer / Creator / Admin)
+│   ├── src/pages/        # viewer, creator, admin, auth
+│   ├── src/components/   # floor, creator, editor, layout, modals
+│   ├── src/api/          # axios client + per-domain modules
+│   └── .env.example
+├── Server/               # Express API
+│   ├── src/controllers | routes | models | middleware | services | config
+│   ├── database/migrations/   # idempotent SQL (run via npm run db:init)
+│   └── .env.example
+├── render.yaml           # Render blueprint (API + static site)
+└── README.md
+```
+
+---
+
+# ⚙ Installation
+
+## 1️⃣ Clone Repository
+
+```bash
+git clone https://github.com/PailaKarthik/CampusMatriX.git
+cd CampusMatriX
+```
+
+---
+
+## 2️⃣ Database (Neon, free)
+
+Create a Neon project and copy two connection strings:
+
+- **Pooled** (`…-pooler…?sslmode=require`) → `DATABASE_URL`
+- **Direct** (no `-pooler`) → `DATABASE_URL_DIRECT` (used by `db:init`)
+
+---
+
+## 3️⃣ Backend
 
 ```bash
 cd Server
-cp .env.example .env        # then fill DATABASE_URL (pooled) + DATABASE_URL_DIRECT
+cp .env.example .env   # fill DATABASE_URL, DATABASE_URL_DIRECT, JWT_SECRET (32+ chars)
 npm install
-npm run db:init             # idempotent — safe to re-run after every pull
-npm run dev                 # :5000
+npm run db:init        # idempotent — safe to re-run after every pull
+npm run dev            # http://127.0.0.1:5000
 ```
 
-**3. Client**
+## 4️⃣ Frontend
 
 ```bash
-cd Client
-cp .env.example .env        # VITE_API_URL=/api works with the Vite proxy
+cd ../Client
+cp .env.example .env   # VITE_API_URL=/api works with the Vite proxy
 npm install
-npm run dev                 # :5173, /api proxied to :5000
+npm run dev            # http://localhost:5173  (/api → :5000)
 ```
-
-Open `http://localhost:5173`.
 
 ### Environment reference
 
 | File | Required | Optional |
 | --- | --- | --- |
-| `Server/.env` | `DATABASE_URL`, `JWT_SECRET` (≥32 chars in production), `CORS_ORIGIN` | `DATABASE_URL_DIRECT`, `GEMINI_API_KEY` (+`GEMINI_MODEL`), `STORAGE_BUCKET/ENDPOINT/REGION/ACCESS_KEY_ID/SECRET_ACCESS_KEY`, `BODY_LIMIT`, rate-limit + shutdown tunables |
-| `Client/.env` | — (`/api` proxy default) | `VITE_API_URL` (production backend URL, baked in at **build** time) |
+| `Server/.env` | `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN` | `DATABASE_URL_DIRECT`, `GEMINI_API_KEY` (+`GEMINI_MODEL`), `STORAGE_BUCKET/ENDPOINT/REGION/ACCESS_KEY_ID/SECRET_ACCESS_KEY`, `BODY_LIMIT`, rate-limit/shutdown tunables |
+| `Client/.env` | — | `VITE_API_URL` (production backend URL, baked in at **build** time) |
 
-Details + examples live in `Server/.env.example` and `Client/.env.example`.
-Neither `.env` is committed — see `.gitignore`.
+`.env` files are never committed — see `.gitignore` and the `.env.example` files.
 
-## Deploy free on Render (+ Neon)
+---
+
+# 🔗 Example API Endpoints
+
+### 🔐 Authentication
+
+```
+POST /api/auth/register
+POST /api/auth/login
+```
+
+---
+
+### 🏢 Projects / Map Data
+
+```
+POST /api/projects
+GET  /api/projects
+GET  /api/public/:token          # share-link campus payload
+GET  /api/public/block/:blockId
+GET  /api/public/floor/:floorId
+POST /api/assistant/ask         # { token, question, day?, time? }
+GET  /api/assistant/status      # { enabled }
+POST /api/storage/sign          # presigned photo upload (creator)
+```
+
+---
+
+### 🤖 AI Q&A
+
+```json
+POST /api/assistant/ask
+{ "token": "campus-share-token", "question": "Where is VDLH-1?" }
+```
+
+---
+
+# 📈 Scalability
+
+- 🏫 Multiple campuses per account, share links per campus
+- ⚙ Modular frontend/backend; idempotent migrations
+- 🤖 AI + storage are optional add-ons with graceful fallbacks
+- 🗺 Efficient canvas rendering for large maps
+- 📱 Mobile-first viewer, desktop side panel
+
+---
+
+# 🔒 Security
+
+- 🔐 Session-bound JWT, bcrypt password hashing
+- 📖 Public map links are read-only; creator routes need approval
+- 🛡 Strict input parsing on every write (ids, coordinates, colors, ≤5 MB photos)
+- 🧱 Helmet, HPP, compression, per-route rate limits; 5xx details scrubbed in production
+- 🌍 Production refuses wildcard CORS with credentials — set the exact frontend origin
+
+---
+
+# 🚀 Deploy free on Render (+ Neon)
 
 Backend = Render **Web Service** (Node). Frontend = Render **Static Site**.
-Database stays on Neon (free tier, no expiry games).
+Database stays on Neon.
 
-**A. Push this repo to GitHub** (it is the deploy source).
+**Backend** — New + → Web Service → select repo:
+- Root Directory `Server`, Build `npm install`, Start `npm start`
+- Pre-Deploy Command: `npm run db:init`
+- Env: `NODE_ENV=production`, `DATABASE_URL` (pooled), `DATABASE_URL_DIRECT`,
+  `JWT_SECRET` (Generate), `CORS_ORIGIN` (frontend URL, step 2),
+  optional `GEMINI_API_KEY`, `STORAGE_*`
 
-**B. Backend** — Render Dashboard → New + → Web Service → select repo:
-- Root Directory: `Server`
-- Build Command: `npm install`
-- Start Command: `npm start`
-- Add a **Pre-Deploy Command**: `npm run db:init` (runs migrations every deploy)
-- Environment (all under Service → Environment):
-  - `NODE_ENV=production`
-  - `DATABASE_URL` = Neon **pooled** URL (`…-pooler…?sslmode=require`)
-  - `DATABASE_URL_DIRECT` = Neon **direct** URL (for `db:init`)
-  - `JWT_SECRET` = Generate (or a 32+ char secret)
-  - `CORS_ORIGIN` = your frontend URL (step C), e.g. `https://campus-matrix-app.onrender.com`
-  - Optional: `GEMINI_API_KEY`, `STORAGE_*` (same names as `.env.example`)
-- Deploy. Note the API URL: `https://<name>.onrender.com`, health at `/health/live`.
+**Frontend** — New + → Static Site → select repo:
+- Root Directory `Client`, Build `npm install && npm run build`, Publish `dist`
+- Env: `VITE_API_URL=https://<your-api>.onrender.com/api`
+- Rewrite rule: `/* → /index.html`
 
-**C. Frontend** — New + → Static Site → select repo:
-- Root Directory: `Client`
-- Build Command: `npm install && npm run build`
-- Publish Directory: `dist`
-- Environment: `VITE_API_URL=https://<your-api>.onrender.com/api` (with `/api`)
-- Redirects/Rewrites: `/* → /index.html` (Rewrite) so deep links work
-- Deploy, then go back to **B** and set the API's `CORS_ORIGIN` to the
-  static-site URL, redeploy the API.
+Then set the API's `CORS_ORIGIN` to the static-site URL and redeploy the API.
+Or: New + → **Blueprint** with the included `render.yaml`, then fill the
+`sync: false` values and wire the two URLs.
 
-**Or one click:** New + → Blueprint → select repo (`render.yaml` declares both
-services). You still fill the `sync: false` values and wire the two URLs as above.
+**Free-tier notes:** services sleep after ~15 min idle (first request can take
+up to ~60 s — the client’s 30 s API timeout and loaders account for this);
+set `CORS_ORIGIN` exactly; rotating `JWT_SECRET` signs everyone out.
 
-### Free-tier realities (read before demo day)
+---
 
-- **Cold starts:** free web services sleep after ~15 min idle; the first
-  request can take up to ~60 s. The app's API timeout (30 s) and retry wording
-  account for this — warm it with one `/health/live` hit before presenting.
-- **Build minutes:** 500 hrs/month shared across free services is plenty here.
-- **Neon free:** 0.5 GB storage, sleeps after inactivity (same warm-up note);
-  `db:init` + pooled URL keep reconnects cheap.
-- **CORS is strict in production:** the API refuses to boot with
-  `CORS_ORIGIN=*` + credentials — set the exact frontend origin.
-- **JWT rotation:** changing `JWT_SECRET` signs everyone out (sessions are
-  token-bound). Fine on first deploy; plan maintenance windows later.
-- **Assistant/storage are optional:** without `GEMINI_API_KEY` the Ask button
-  hides itself; without `STORAGE_*` photos fall back to inline uploads.
+# ✅ Production Checklist
 
-## Production checklist (already in the codebase)
+- [x] Production env validation (strong JWT, no wildcard CORS + credentials)
+- [x] Central error handler, request IDs, graceful shutdown, pg pool guards
+- [x] Parameterized SQL, strict validators, photo index sized for multi-MB URLs
+- [x] Client error boundary + suspense fallback, two-tap deletes (no `window.confirm`)
+- [x] Lockfiles committed, `.env` never committed, `render.yaml` + health probes
 
-- [x] `NODE_ENV=production` validation (strong JWT, no wildcard CORS+creds)
-- [x] Helmet, HPP, compression, per-route rate limits (global/auth/assistant)
-- [x] Central error handler — 5xx messages scrubbed in production, request IDs on every response
-- [x] Graceful shutdown (SIGTERM/SIGINT), unhandled-rejection guards, idle-safe pg pool
-- [x] Parameterized SQL throughout; strict input parsing (ids, coords, colors, photo URLs ≤5 MB)
-- [x] Client error boundary + suspense fallback; no `window.confirm` (two-tap deletes everywhere)
-- [x] Lockfiles committed for reproducible installs; `.env` files never committed
-- [x] `render.yaml` blueprint + `/health/live` + `/health/ready` probes
+---
+
+# 🌟 Future Improvements
+
+- 🧭 Indoor navigation routes
+- 🥽 AR campus navigation
+- 📅 Room booking system
+- 🎉 Event discovery features
+- 📊 Richer campus analytics
+
+---
+
+# 🤝 Contributing
+
+```
+1. Fork the repository
+2. Create a new branch
+3. Commit your changes
+4. Open a pull request
+```
+
+---
+
+# 📜 License
+
+MIT License — see [LICENSE](LICENSE).
+
+---
+
+# ⭐ Support
+
+If you like this project, consider giving it a **star ⭐ on GitHub**.
